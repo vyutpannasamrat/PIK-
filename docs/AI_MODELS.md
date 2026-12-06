@@ -1,5 +1,7 @@
-# Pik Prema Ishq Kadal — Pik Intelligence & AI Models
+# Pik Prema Ishq Kadal — Deterministic Analytics & Compatibility Models *(AI Chatbots/LLMs Superseded by ADR-039)*
 
+> **ADR-039 Notice (2026-12-06):** All AI chatbot, AI assistant, AI companion, `Conversation Assistant`, and LLM/external AI provider sections in this document are **SUPERSEDED AND REMOVED**. Deterministic psychometric, compatibility, and relationship analytics formulas below remain active under `F-14` (`RelationshipAnalyticsEngine`). Customer support is 100% human-operated (`F-28`, [PIK_CUSTOMER_SUPPORT_ARCHITECTURE.md](PIK_CUSTOMER_SUPPORT_ARCHITECTURE.md)).
+>
 > See also [SCIENTIFIC_FRAMEWORKS.md](SCIENTIFIC_FRAMEWORKS.md) for the Top 100 psychometric/relational frameworks, mathematical core (z-scores, Euclidean vs. cosine similarity, Bayesian belief updating, behavioral network model), 100-question compatibility bank, behavioral pattern library, and decision hierarchy, and [PIK_PULSE_RECOMMENDATION_ENGINE.md](PIK_PULSE_RECOMMENDATION_ENGINE.md) for the unified 10-algorithm **Pik Pulse** ranking & recommendation infrastructure.
 
 ## 1. Pik AI Orchestrator

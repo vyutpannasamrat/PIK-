@@ -61,6 +61,7 @@ dependencies {
     implementation(projects.feature.achievements)
     implementation(projects.feature.settings)
     implementation(projects.feature.safety)
+    implementation(projects.feature.support)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

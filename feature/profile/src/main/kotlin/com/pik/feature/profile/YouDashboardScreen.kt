@@ -19,6 +19,7 @@ fun YouDashboardScreen(
     onOpenConnectionPortal: () -> Unit = {},
     onOpenDuoWallet: () -> Unit = {},
     onOpenConsentCentre: () -> Unit = {},
+    onOpenHelpSupport: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -57,9 +58,18 @@ fun YouDashboardScreen(
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Consent Centre, AI & DSAR Vault", style = MaterialTheme.typography.titleMedium)
-                    Text("All AI/Location opt-ins default OFF · Export ZIP & Tombstone deletion ready", style = MaterialTheme.typography.bodySmall)
+                    Text("Consent Centre & DSAR Vault", style = MaterialTheme.typography.titleMedium)
+                    Text("All Location/Analytics opt-ins default OFF · Export ZIP & Tombstone deletion ready", style = MaterialTheme.typography.bodySmall)
                     Button(onClick = onOpenConsentCentre) { Text("Open Consent Centre") }
+                }
+            }
+        }
+        item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Settings · Help & Support", style = MaterialTheme.typography.titleMedium)
+                    Text("Browse FAQs, contact human support, or track your support tickets", style = MaterialTheme.typography.bodySmall)
+                    Button(onClick = onOpenHelpSupport) { Text("Open Help & Support") }
                 }
             }
         }

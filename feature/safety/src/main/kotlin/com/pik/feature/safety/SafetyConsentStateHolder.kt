@@ -16,7 +16,6 @@ class SafetyConsentStateHolder {
     private val _consents = MutableStateFlow(
         mapOf(
             ConsentScope.LOCATION_SHARING to ConsentPreference(ConsentScope.LOCATION_SHARING, false, "v1.0"),
-            ConsentScope.AI_CONVERSATION_ASSIST to ConsentPreference(ConsentScope.AI_CONVERSATION_ASSIST, false, "v1.0"),
             ConsentScope.DISCOVERY_DATING to ConsentPreference(ConsentScope.DISCOVERY_DATING, false, "v1.0"),
             ConsentScope.ANALYTICS_INSIGHTS to ConsentPreference(ConsentScope.ANALYTICS_INSIGHTS, false, "v1.0"),
         ),

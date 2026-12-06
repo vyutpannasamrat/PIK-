@@ -13,15 +13,18 @@ enum class PulseSurface {
     GROW,
 }
 
-enum class AiModule {
-    PROFILE_INTELLIGENCE,
+/**
+ * Deterministic, non-AI Relationship Analytics & Discovery modules (F-14 / ADR-039).
+ * AI chatbots and conversational assistants are permanently excluded.
+ */
+enum class AnalyticsModule {
+    PROFILE_ANALYTICS,
     COMPATIBILITY,
-    CONVERSATION_ASSISTANT,
     LOCAL_DISCOVERY,
-    GIFT_INTELLIGENCE,
+    GIFT_MEMORY,
     CONNECTION_INSIGHTS,
     PERSONAL_GROWTH,
-    SAFETY_ASSISTANCE,
+    SAFETY_RULES,
 }
 
 data class PulseCandidate(

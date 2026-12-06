@@ -44,6 +44,7 @@ import com.pik.feature.onboarding.OnboardingScreen
 import com.pik.feature.profile.YouDashboardScreen
 import com.pik.feature.recommendations.ExploreScreen
 import com.pik.feature.safety.ConsentCentreScreen
+import com.pik.feature.support.HelpSupportScreen
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -139,6 +140,7 @@ private fun PikMainShell(
                     onOpenConnectionPortal = { mainViewModel.openYouSubScreen(YouSubScreen.CONNECTION_PORTAL) },
                     onOpenDuoWallet = { mainViewModel.openYouSubScreen(YouSubScreen.DUO_WALLET) },
                     onOpenConsentCentre = { mainViewModel.openYouSubScreen(YouSubScreen.CONSENT_CENTRE) },
+                    onOpenHelpSupport = { mainViewModel.openYouSubScreen(YouSubScreen.HELP_SUPPORT) },
                     modifier = modifier,
                 )
                 YouSubScreen.CONNECTION_PORTAL -> SubScreenWrapper(
@@ -153,6 +155,14 @@ private fun PikMainShell(
                     onBack = { mainViewModel.openYouSubScreen(YouSubScreen.ROOT) },
                     modifier = modifier,
                 ) { ConsentCentreScreen() }
+                YouSubScreen.HELP_SUPPORT -> SubScreenWrapper(
+                    onBack = { mainViewModel.openYouSubScreen(YouSubScreen.ROOT) },
+                    modifier = modifier,
+                ) {
+                    HelpSupportScreen(
+                        onOpenConsentCentre = { mainViewModel.openYouSubScreen(YouSubScreen.CONSENT_CENTRE) },
+                    )
+                }
             }
         }
     }

@@ -2,7 +2,6 @@ package com.pik.domain.safety
 
 enum class ConsentScope {
     LOCATION_SHARING,
-    AI_CONVERSATION_ASSIST,
     DISCOVERY_DATING,
     ANALYTICS_INSIGHTS,
 }

@@ -9,6 +9,7 @@ import { handleModerationDecision } from "./moderation.mjs";
 import { handleMutualRankTransition } from "./connection.mjs";
 import { handleDsarAccountDeletion } from "./dsar.mjs";
 import { handleCreatePromise } from "./promises.mjs";
+import { createSupportService } from "./support.mjs";
 
 const MAX_BODY_BYTES = 1_048_576; // 1 MiB
 
@@ -59,6 +60,7 @@ export function createPikHttpServer({
   rateLimiter = new SlidingWindowRateLimiter(60, 60_000),
 } = {}) {
   const chatRelay = createChatRelay();
+  const support = createSupportService();
   const routes = new Map([
     ["POST /api/v1/discovery", withZeroTrustGuard(handleDiscoveryQuery, { rateLimiter, jwtSecret })],
     ["POST /api/v1/chat/messages", withZeroTrustGuard(chatRelay, { rateLimiter, jwtSecret })],
@@ -67,6 +69,16 @@ export function createPikHttpServer({
     ["POST /api/v1/connections/rank", withZeroTrustGuard(handleMutualRankTransition, { rateLimiter, jwtSecret })],
     ["DELETE /api/v1/privacy/dsar/delete", withZeroTrustGuard(handleDsarAccountDeletion, { rateLimiter, jwtSecret })],
     ["POST /api/v1/promises", withZeroTrustGuard(handleCreatePromise, { rateLimiter, jwtSecret })],
+    ["GET /api/v1/support/categories", withZeroTrustGuard(support.handleGetCategories, { rateLimiter, jwtSecret })],
+    ["GET /api/v1/support/articles", withZeroTrustGuard(support.handleSearchArticles, { rateLimiter, jwtSecret })],
+    ["POST /api/v1/support/tickets", withZeroTrustGuard(support.handleCreateTicket, { rateLimiter, jwtSecret })],
+    ["GET /api/v1/support/tickets", withZeroTrustGuard(support.handleListOwnTickets, { rateLimiter, jwtSecret })],
+    ["GET /api/v1/support/ticket", withZeroTrustGuard(support.handleGetTicketDetail, { rateLimiter, jwtSecret })],
+    ["POST /api/v1/support/tickets/messages", withZeroTrustGuard(support.handleReplyTicket, { rateLimiter, jwtSecret })],
+    ["POST /api/v1/support/tickets/reopen", withZeroTrustGuard(support.handleReopenTicket, { rateLimiter, jwtSecret })],
+    ["POST /api/v1/support/tickets/escalate", withZeroTrustGuard(support.handleEscalateTicket, { rateLimiter, jwtSecret })],
+    ["POST /api/v1/admin/support/notes", withZeroTrustGuard(support.handleStaffAddInternalNote, { rateLimiter, jwtSecret })],
+    ["PATCH /api/v1/admin/support/status", withZeroTrustGuard(support.handleStaffUpdateStatus, { rateLimiter, jwtSecret })],
   ]);
 
   return http.createServer(async (req, res) => {

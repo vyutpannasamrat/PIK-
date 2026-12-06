@@ -74,15 +74,15 @@ After every significant task:
 
 ---
 
-## 6. Pik Intelligence, AI & Financial Rules
+## 6. Relationship Analytics, Customer Support & Financial Rules
 
-- **Pik AI Orchestrator**: Route to independent intelligence modules (Profile Intelligence, Compatibility, Conversation Assistant, Local Discovery, Gift Intelligence, Connection Insights, Personal Growth, Safety Assistance).
+- **No AI Chatbots / No LLMs (`ADR-039`)**: Pik permanently excludes all AI chatbots, AI assistants, AI companions, and external LLM providers (OpenAI, ChatGPT, Gemini, Claude, etc.). All customer support is strictly **human-operated** (`F-28`).
+- **Relationship Analytics Engine (`F-14`, Non-AI)**: Deterministic, consent-gated analytics modules (Profile Analytics, Compatibility Scoring, Local Discovery, Gift Memory Rules, Connection Insights, Personal Growth, Safety Rules). Preserves the **Analysis** component as a non-AI deterministic subsystem.
 - **Measurements & Ethics**:
   - **Scientific Evidence Mandate**: *Systematically collect, evaluate and synthesise existing scientific evidence, then build models whose limitations are explicitly documented.*
   - Track 4 distinct profile metrics: *Profile completeness*, *Evidence confidence*, *Preference stability*, *Profile freshness*.
   - Contradiction engine is a **temporal preference model**, NOT a lie detector.
   - Never claim to diagnose psychological conditions, detect lies, or predict relationship success with a single score.
-  - Do NOT send private chat histories, financial records, or private answers to external AI providers without explicit user consent and minimal context.
   - Incompatible intentions act as **hard filters**; missing data is NOT incompatibility.
 - **Financial Ledger**:
   - Double-entry-inspired immutable ledger.

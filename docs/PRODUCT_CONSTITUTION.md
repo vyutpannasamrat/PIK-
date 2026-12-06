@@ -150,7 +150,7 @@ Defines social connection across three dimensions:
 - **4.3 Relationship Progression**: Multiple paths, user-defined intent, mutual confirmation for shared labels, no assumed exclusivity, no love/attraction inference from usage data, decline/pause/change/end anytime, never treat labels as an objective quality score.
 
 ### Article 5 — The Ten Product Pillars
-1. `Discover` | 2. `Connect` | 3. `Chat` | 4. `Social` | 5. `Explore` | 6. `Grow` | 7. `Pik AI` | 8. `Pik Pulse` | 9. `Pik Trust` | 10. `Shared Platform`.  
+1. `Discover` | 2. `Connect` | 3. `Chat` | 4. `Social` | 5. `Explore` | 6. `Grow` | 7. `Relationship Analytics & Support` *(Non-AI, `ADR-039`)* | 8. `Pik Pulse` | 9. `Pik Trust` | 10. `Shared Platform`.  
 *(All ten pillars operate as one coherent ecosystem—never isolated apps.)*
 
 ### Article 6 — Eighteen Non-Negotiable Product Principles

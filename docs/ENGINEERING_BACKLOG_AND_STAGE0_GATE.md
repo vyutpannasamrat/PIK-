@@ -31,7 +31,8 @@
 
 ### Stage 4 (`P3`) — V3 Intelligence, Pulse & Admin (`F-13 Full`, `F-14`, `F-21`, `F-22 P4`, `F-16 Admin`)
 - **`PIK-P3-01`** (`F-21`): Full 10-surface `Pik Pulse` + UCB contextual bandits + fairness/diversity audits.
-- **`PIK-P3-02`** (`F-14`): `Pik AI` Orchestrator (8 independent modules, strictly opt-in / on-device or explicit snippet sharing for E2EE, 9 Evidence Gates).
+- **`PIK-P3-02`** (`F-14`): `RelationshipAnalyticsEngine` (deterministic non-AI analytics, private-only message balance; AI chatbots/LLMs removed per `ADR-039`).
+- **`PIK-SUP-01..04`** (`F-28`): Human-operated Customer Support (`0007_customer_support.sql`, `/api/v1/support/*` + RBAC `/api/v1/admin/support/*`, Android `:feature:support` Help Centre/Tickets, Staff Support Console).
 - **`PIK-P3-03`** (`F-13 Full`, `F-22 P4`): Full `Explore` (`Date Roulette`, `City Secrets`) + `Pik Replay` / `Message Studio` / `Live Together`.
 - **`PIK-P3-04`** (`F-16 Admin`): Web Admin RBAC moderation, appeals & immutable audit-log dashboard.
 

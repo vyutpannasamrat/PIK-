@@ -32,7 +32,7 @@
 12. **Together — Location & Shared Experiences (`12.1`–`12.2`)**: Strictly optional, mutual-consent, time-limited live location sharing & check-ins (stop anytime; never silently enabled or mandatory) + shared places, meeting-point suggestions & travel itineraries.
 
 ### 13–16: Intelligence & Personal Development
-13. **PIK AI Companion (`13.1`–`13.5`)**: Cross-app consented assistant—personal reflection/goals, relationship/friendship starters & conflict guidance, explainable discovery, productivity summaries/itineraries, and editable user-approved personalization.
+13. **~~PIK AI Companion (`13.1`–`13.5`)~~ *(REMOVED per `ADR-039` — Replaced by `F-28` Human-Operated Customer Support & `F-14` Non-AI Relationship Analytics)***: AI chatbot/companion functionality is permanently excluded from PIK.
 14. **Self-Growth & Self-Care (`14.1`–`14.4`)**: Personal goals/habits, mood & gratitude journaling, social confidence challenges, and self-care reminders (break, sleep, exercise, hydration—explicitly non-medical).
 15. **Promises, Commitments & Reminders (`15.1`–`15.3`)**: Personal & shared promises with deadlines, tracking, rescheduling, and occasion/follow-up reminders.
 16. **Profession & Ambition Discovery (`16.1`–`16.3`)**: Professional/education/skill profiles, cross-industry & same-profession discovery, and knowledge/mentorship/study-partner exchange (complements social connection without becoming a job portal).

@@ -17,6 +17,10 @@ sealed interface PikRoute {
     @Serializable data class InboxThread(val conversationId: String) : PikRoute
     @Serializable data object Explore : PikRoute
     @Serializable data object You : PikRoute
+    @Serializable data object HelpCentre : PikRoute
+    @Serializable data object ContactSupport : PikRoute
+    @Serializable data object MySupportTickets : PikRoute
+    @Serializable data class SupportTicketDetail(val ticketId: String) : PikRoute
 }
 
 enum class PikTopLevelTab(val label: String, val route: PikRoute) {

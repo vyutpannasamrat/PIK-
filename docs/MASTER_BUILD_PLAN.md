@@ -65,13 +65,13 @@ flowchart LR
 - **Features**: `F-13 (Full)`, `F-14`, `F-21`, `F-22 (Phase 4)`, `F-16 (Full Admin Web)`.
 - **Android Modules**: `:feature:intelligence` + full `:feature:recommendations`.
 - **Backend Modules**: `Intelligence`, `Recommendations` (full `Pik Pulse`), `Administration`.
-- **Scope**: Full 10-surface `Pik Pulse` preference store + UCB contextual bandits + fairness/diversity audits; `Pik AI` Orchestrator (8 independent modules—strictly user-invoked, on-device or explicit snippet sharing for E2EE, never diagnostic/lie-detecting); full `Explore` (Food, Movie, Gift + `Gift Memory`, `Date Roulette`, `City Secrets`); `Pik Chat` Phase 4 (`Pik Replay`, `Message Studio`, `Live Together`); full Web Admin RBAC moderation, appeals & audit dashboard.
-- **Exit Gate**: AI consent/opt-out & 9 Evidence Gates (Product Bible Appendix B) verified; admin audit logs immutable.
+- **Scope**: Full 10-surface `Pik Pulse` preference store + UCB contextual bandits + fairness/diversity audits; `RelationshipAnalyticsEngine` (deterministic non-AI analytics; AI chatbots/LLMs removed per `ADR-039`); full `Explore` (Food, Movie, Gift + `Gift Memory`, `Date Roulette`, `City Secrets`); `Pik Chat` Phase 4 (`Pik Replay`, `Message Studio`, `Live Together`); full Web Admin RBAC moderation, appeals, Customer Support console (`F-28`) & audit dashboard.
+- **Exit Gate**: Analytics consent/opt-out & 9 Evidence Gates (Product Bible Appendix B) verified; admin & support audit logs immutable.
 
 ### Stage 5 (`P4`) — Scale, Security Audit, Performance & Launch Readiness
 - **Features**: `F-17`.
 - **Scope**: Macrobenchmark startup/scroll & low-end device tuning; load/soak tests; **OWASP MASTG** dynamic testing on rooted test devices; independent penetration test; DSAR export ZIP & Tombstone deletion E2E verification; backup/restore DR drills (RTO/RPO); OpenTelemetry dashboards; **9-Item Pik Security Acceptance Gate** (`SECURITY_AND_PRIVACY.md`); single-metro India launch (`Asia/Kolkata`, `₹`).
 - **Exit Gate**: Zero unresolved Critical/High vulnerabilities + all 9 Security Gate items checked -> Production Launch.
 
-### Post-Final (`FUTURE` per `ADR-016` — Do Not Build Now)
-Only after Stages 1–5 (`F-01`–`F-22`) are complete: `F-23` (`Pik Events`), `F-24` (`Pik Creator`), `F-25` (`Pik Personal AI`), `F-26` (`Pik Safety Centre Expansion`), `F-27` (`Pik Business`).
+### Post-Final (`FUTURE` per `ADR-016` & `ADR-039` — Do Not Build Now)
+Only after Stages 1–5 (`F-01`–`F-22`, `F-28`) are complete: `F-23` (`Pik Events`), `F-24` (`Pik Creator`), `F-26` (`Pik Safety Centre Expansion`), `F-27` (`Pik Business`). *(`F-25 Pik Personal AI` permanently removed per `ADR-039`.)*
