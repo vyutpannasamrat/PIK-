@@ -16,7 +16,7 @@ datastore = "1.1.1"
 room = "2.6.1"
 work = "2.10.0"
 paging = "3.3.5"
-camerax = "1.4.1"
+camerax = "1.7.0"
 media3 = "1.5.1"
 
 # DI, Network & Media
