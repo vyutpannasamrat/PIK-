@@ -283,5 +283,24 @@ export function createFinanceService(store = createFinanceStore(), { onPersist }
         correlationId,
       );
     },
+
+    handleDisputeExpense(req, { correlationId, user }) {
+      const { expenseId, reason } = req.body ?? {};
+      const exp = store.expensesById.get(expenseId);
+      if (!exp) return errorResponse(404, "EXPENSE_NOT_FOUND", "Expense not found.", correlationId);
+      const isParticipant = exp.payerId === user.userId || exp.shares.some((s) => s.participantId === user.userId);
+      if (!isParticipant) return errorResponse(403, "FORBIDDEN", "Only participants can dispute this expense.", correlationId);
+      if (!String(reason ?? "").trim()) {
+        return errorResponse(400, "VALIDATION_ERROR", "Dispute reason is required.", correlationId);
+      }
+      exp.disputed = true;
+      exp.disputeReason = String(reason).trim();
+      exp.disputedBy = user.userId;
+      exp.mutualAgreementConfirmed = false;
+      exp.updatedAt = new Date(req.nowMs ?? Date.now()).toISOString();
+      recordAudit(user.userId, "EXPENSE_DISPUTED", exp.id, { reason: exp.disputeReason }, req.nowMs);
+      persist();
+      return okResponse(200, exp, correlationId);
+    },
   };
 }

@@ -192,5 +192,32 @@ test("experiences, celebrations, gifts separate from debt, and exact-decimal DUO
     const exportData = (await aliceExport.json()).data;
     assert.equal(exportData.giftsExcludedFromDebt, true);
     assert.ok(exportData.csv.includes("Tickets + Snacks"));
+
+    // Dispute workflow excludes disputed expense from net balance & logs EXPENSE_DISPUTED
+    const dispCreate = await (await fetch(`${baseUrl}/api/v1/finance/expenses`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${alice}` },
+      body: JSON.stringify({
+        connectionId: "conn-dispute",
+        title: "Disputed Dinner",
+        totalAmount: "200.00",
+        idempotencyKey: "exp-dispute-1",
+        shares: [
+          { participantId: "alice-1", shareAmount: "100.00" },
+          { participantId: "bob-2", shareAmount: "100.00" },
+        ],
+      }),
+    })).json();
+    const disputeRes = await fetch(`${baseUrl}/api/v1/finance/expenses/dispute`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${bob}` },
+      body: JSON.stringify({ expenseId: dispCreate.data.id, reason: "Amount mismatch" }),
+    });
+    assert.equal(disputeRes.status, 200);
+    const listAfterDispute = await (await fetch(`${baseUrl}/api/v1/finance/expenses?connectionId=conn-dispute`, {
+      headers: { Authorization: `Bearer ${alice}` },
+    })).json();
+    assert.equal(listAfterDispute.data.netAgreedBalance, "0.00");
+    assert.ok(listAfterDispute.data.auditRecords.some((a) => a.action === "EXPENSE_DISPUTED"));
   });
 });

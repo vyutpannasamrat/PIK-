@@ -337,6 +337,7 @@ export function createPikHttpServer({
     ["POST /api/v1/finance/breakup-settlement", withZeroTrustGuard(handleBreakupSettlement, { rateLimiter, jwtSecret })],
     ["POST /api/v1/finance/expenses", guardWithActiveSession(finance.handleCreateExpense)],
     ["PUT /api/v1/finance/expenses", guardWithActiveSession(finance.handleEditExpense)],
+    ["POST /api/v1/finance/expenses/dispute", guardWithActiveSession(finance.handleDisputeExpense)],
     ["GET /api/v1/finance/expenses", guardWithActiveSession(finance.handleListExpenses)],
     ["GET /api/v1/finance/export", guardWithActiveSession(finance.handleExportLedger)],
     ["POST /api/v1/finance/settlements/confirm", guardWithActiveSession(finance.handleConfirmSettlement)],
