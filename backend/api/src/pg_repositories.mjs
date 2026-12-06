@@ -248,6 +248,10 @@ export function createRelationalPgRepositories(sqlClient, withTransaction) {
   }
 
   async function hydrateRelationalDomains() {
+    const check = await sqlClient.query(`SELECT to_regclass('public.users') AS tbl`);
+    if (!check.rows?.[0]?.tbl) {
+      return { relationalTablesPresent: false, usersCount: 0, sessionsCount: 0, profilesCount: 0, conversationsCount: 0, messagesCount: 0, expensesCount: 0, ticketsCount: 0, rows: {} };
+    }
     const usersRes = await sqlClient.query(`SELECT id, email_hash, password_hash, age_eligible_18_plus, account_status, created_at, deleted_at FROM users`);
     const sessionsRes = await sqlClient.query(`SELECT id, user_id, device_id, device_label, refresh_token_hash, token_family_id, is_revoked, expires_at, created_at FROM user_sessions`);
     const profilesRes = await sqlClient.query(`SELECT user_id, username, display_name, bio, city, profession, interests, friends_mode_enabled, dating_mode_enabled, casual_mode_enabled, updated_at FROM user_profiles`);

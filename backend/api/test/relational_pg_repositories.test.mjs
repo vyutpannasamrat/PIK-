@@ -40,6 +40,7 @@ function createRelationalSqlHarness() {
         }
         return { rows: [] };
       }
+      if (s.includes("to_regclass")) return { rows: [{ tbl: "users" }] };
       if (s.includes("LIMIT 0") || s.includes("SELECT 1")) return { rows: [{ ok: 1 }] };
 
       if (s.startsWith("INSERT INTO users")) {

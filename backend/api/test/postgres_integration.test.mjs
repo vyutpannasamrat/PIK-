@@ -319,7 +319,48 @@ test(
       await repo2.hydrate();
       assert.equal(repo2.loadSupportSnapshot().tickets.get("t-live").id, "t-live");
 
-      // Rollback cleanly
+      // Also verify real relational SQL tables (users, conversations, encrypted_messages, financial_expenses, shares) + ROLLBACK against live Postgres 16
+      await repo.withTransaction(async (client) => {
+        await client.query(`
+          CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, email_hash TEXT UNIQUE, password_hash TEXT, age_eligible_18_plus BOOLEAN NOT NULL DEFAULT FALSE, account_status TEXT NOT NULL DEFAULT 'ACTIVE', preferred_timezone TEXT NOT NULL DEFAULT 'Asia/Kolkata', preferred_currency CHAR(3) NOT NULL DEFAULT 'INR', created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), deleted_at TIMESTAMPTZ);
+          CREATE TABLE IF NOT EXISTS user_sessions (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, device_id TEXT NOT NULL, device_label TEXT NOT NULL, refresh_token_hash TEXT NOT NULL, token_family_id TEXT NOT NULL, is_revoked BOOLEAN NOT NULL DEFAULT FALSE, last_active_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), expires_at TIMESTAMPTZ NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
+          CREATE TABLE IF NOT EXISTS consent_records (user_id TEXT NOT NULL, consent_scope TEXT NOT NULL, granted BOOLEAN NOT NULL, policy_version TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), PRIMARY KEY (user_id, consent_scope));
+          CREATE TABLE IF NOT EXISTS user_profiles (user_id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL, display_name TEXT NOT NULL, bio TEXT NOT NULL DEFAULT '', city TEXT NOT NULL DEFAULT '', profession TEXT, interests TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[], friends_mode_enabled BOOLEAN NOT NULL DEFAULT TRUE, dating_mode_enabled BOOLEAN NOT NULL DEFAULT FALSE, casual_mode_enabled BOOLEAN NOT NULL DEFAULT FALSE, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
+          CREATE TABLE IF NOT EXISTS conversations (id TEXT PRIMARY KEY, conversation_type TEXT NOT NULL, mode_context TEXT NOT NULL, created_by TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
+          CREATE TABLE IF NOT EXISTS conversation_members (conversation_id TEXT NOT NULL, user_id TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'MEMBER', joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), PRIMARY KEY (conversation_id, user_id));
+          CREATE TABLE IF NOT EXISTS encrypted_messages (id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL, sender_id TEXT NOT NULL, client_idempotency_key TEXT NOT NULL, sequence_number BIGINT NOT NULL, ciphertext_b64 TEXT NOT NULL, message_kind TEXT NOT NULL, delivery_state TEXT NOT NULL DEFAULT 'SENT', created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), UNIQUE (conversation_id, client_idempotency_key));
+          CREATE TABLE IF NOT EXISTS financial_expenses (id TEXT PRIMARY KEY, connection_id TEXT NOT NULL, payer_id TEXT NOT NULL, total_amount NUMERIC(12,2) NOT NULL, currency CHAR(3) NOT NULL DEFAULT 'INR', category TEXT NOT NULL, mutual_agreement_confirmed BOOLEAN NOT NULL DEFAULT FALSE, idempotency_key TEXT UNIQUE NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
+          CREATE TABLE IF NOT EXISTS financial_expense_shares (expense_id TEXT NOT NULL, participant_id TEXT NOT NULL, share_amount NUMERIC(12,2) NOT NULL, is_settled BOOLEAN NOT NULL DEFAULT FALSE, PRIMARY KEY (expense_id, participant_id));
+          CREATE TABLE IF NOT EXISTS support_tickets (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, category_slug TEXT NOT NULL, subject TEXT NOT NULL, status TEXT NOT NULL, priority TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
+        `);
+      });
+
+      await repo.relationalRepos.saveAuthRelational({
+        usersById: new Map([["u-live-1", { userId: "u-live-1", email: "live@pik.in", ageEligible18Plus: true }]]),
+        sessionsById: new Map([["s-live-1", { sessionId: "s-live-1", userId: "u-live-1" }]]),
+        consentsByUserId: new Map(),
+      });
+      await repo.relationalRepos.saveChatRelational({
+        conversationsById: new Map([["c-live-1", { id: "c-live-1", members: ["u-live-1", "u-live-2"] }]]),
+        messages: [{ id: "m-live-1", conversationId: "c-live-1", senderId: "u-live-1", clientIdempotencyKey: "k-live-1", sequenceNumber: 1, ciphertextB64: "ZW5j" }],
+      });
+
+      // Verify real SQL ROLLBACK on mid-transaction error
+      await assert.rejects(
+        () =>
+          repo.withTransaction(async (client) => {
+            await client.query(`INSERT INTO support_tickets (id, user_id, category_slug, subject, status, priority) VALUES ('t-rb', 'u-live-1', 'other', 'Should rollback', 'OPEN', 'NORMAL')`);
+            throw new Error("forced_pg_rollback");
+          }),
+        /forced_pg_rollback/,
+      );
+
+      const relHydrated = await repo2.relationalRepos.hydrateRelationalDomains();
+      assert.equal(relHydrated.usersCount, 1);
+      assert.equal(relHydrated.messagesCount, 1);
+      assert.equal(relHydrated.ticketsCount, 0); // Rolled-back ticket did not persist
+
+      // Rollback 0010 cleanly
       await repo.pgAdapter.rollbackMigration(path.join(migrationsDir, "0010_runtime_domain_tables_rollback.sql"));
       assert.ok(downSql.includes("DROP TABLE"));
     } finally {
