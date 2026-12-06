@@ -12,12 +12,31 @@ env:
 jobs:
   backend-api-tests:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: pik
+          POSTGRES_PASSWORD: pik_ci_test
+          POSTGRES_DB: pik_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Run Backend API & HTTP Contract Tests
+      - name: Install pg driver for live Postgres CI integration test
+        working-directory: backend/api
+        run: npm install --no-save pg
+      - name: Run Backend API & Live PostgreSQL Integration Tests
+        env:
+          DATABASE_URL: postgres://pik:pik_ci_test@localhost:5432/pik_test
         run: node --test --test-timeout=20000 backend/api/test/*.test.mjs
 
   android-build-and-test:

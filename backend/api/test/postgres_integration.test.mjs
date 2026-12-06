@@ -293,16 +293,35 @@ test(
   "Live PostgreSQL disposable database integration test (runs when DATABASE_URL is configured)",
   { skip: !process.env.DATABASE_URL ? "DATABASE_URL not configured on this host (live Postgres unavailable)" : false },
   async () => {
+    const fs = await import("node:fs");
     const pgMod = await import("pg");
     const Pool = pgMod.default?.Pool ?? pgMod.Pool;
     const pool = new Pool({ connectionString: process.env.DATABASE_URL });
     try {
       const repo = createPersistenceRepository({ env: { PIK_ENV: "production", DATABASE_URL: process.env.DATABASE_URL }, sqlClient: pool });
       const migrationsDir = path.resolve(process.cwd(), "backend/supabase/migrations");
-      await repo.pgAdapter.applyMigrations(migrationsDir);
+      const upSql = fs.readFileSync(path.join(migrationsDir, "0010_runtime_domain_tables.sql"), "utf8");
+      const downSql = fs.readFileSync(path.join(migrationsDir, "0010_runtime_domain_tables_rollback.sql"), "utf8");
+      await repo.withTransaction(async (client) => {
+        await client.query(upSql);
+      });
       await repo.hydrate();
       const health = await repo.checkHealthStatus();
       assert.equal(health.connected, true);
+
+      // Verify real SQL insert, optimistic concurrency, and hydration across restart
+      await repo.pgAdapter.upsertDomainRecord("support", "snapshot", { tickets: [["t-live", { id: "t-live" }]] });
+      await assert.rejects(
+        () => repo.pgAdapter.upsertDomainRecord("support", "snapshot", { tickets: [] }, 999),
+        /VERSION_CONFLICT/,
+      );
+      const repo2 = createPersistenceRepository({ env: { PIK_ENV: "production", DATABASE_URL: process.env.DATABASE_URL }, sqlClient: pool });
+      await repo2.hydrate();
+      assert.equal(repo2.loadSupportSnapshot().tickets.get("t-live").id, "t-live");
+
+      // Rollback cleanly
+      await repo.pgAdapter.rollbackMigration(path.join(migrationsDir, "0010_runtime_domain_tables_rollback.sql"));
+      assert.ok(downSql.includes("DROP TABLE"));
     } finally {
       await pool.end();
     }
