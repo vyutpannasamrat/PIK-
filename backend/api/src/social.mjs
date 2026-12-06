@@ -18,6 +18,8 @@ export function createSocialStore(initial = {}) {
     storiesById: toMap(initial.storiesById),
     groupsById: toMap(initial.groupsById),
     groupPostsByGroupId: toMap(initial.groupPostsByGroupId),
+    savedPostsByUserId: toMap(initial.savedPostsByUserId),
+    followingByUserId: toMap(initial.followingByUserId),
     reports: Array.isArray(initial.reports) ? [...initial.reports] : [],
   };
 }
@@ -362,6 +364,44 @@ export function createSocialService(
       }
       persist();
       return okResponse(200, group, correlationId);
+    },
+
+    handleSavePost(req, { correlationId, user }) {
+      const { postId } = req.body ?? {};
+      const post = store.postsById.get(postId);
+      if (!post) return errorResponse(404, "POST_NOT_FOUND", "Post not found.", correlationId);
+      if (!store.savedPostsByUserId) store.savedPostsByUserId = new Map();
+      const saved = store.savedPostsByUserId.get(user.userId) ?? [];
+      if (!saved.includes(postId)) saved.push(postId);
+      store.savedPostsByUserId.set(user.userId, saved);
+      persist();
+      return okResponse(200, { savedPostIds: saved }, correlationId);
+    },
+
+    handleListSavedPosts(_req, { correlationId, user }) {
+      const ids = store.savedPostsByUserId?.get(user.userId) ?? [];
+      const posts = ids.map((id) => store.postsById.get(id)).filter(Boolean);
+      return okResponse(200, { posts }, correlationId);
+    },
+
+    handleFollowUser(req, { correlationId, user }) {
+      const { targetUserId } = req.body ?? {};
+      if (!targetUserId || targetUserId === user.userId) {
+        return errorResponse(400, "VALIDATION_ERROR", "Valid targetUserId required.", correlationId);
+      }
+      if (isBlockedBetween?.(user.userId, targetUserId)) {
+        return errorResponse(403, "USER_BLOCKED", "Cannot follow a blocked user.", correlationId);
+      }
+      if (!store.followingByUserId) store.followingByUserId = new Map();
+      const following = store.followingByUserId.get(user.userId) ?? [];
+      if (!following.includes(targetUserId)) following.push(targetUserId);
+      store.followingByUserId.set(user.userId, following);
+      persist();
+      return okResponse(200, { followingUserIds: following }, correlationId);
+    },
+
+    handleListFollowing(_req, { correlationId, user }) {
+      return okResponse(200, { followingUserIds: store.followingByUserId?.get(user.userId) ?? [] }, correlationId);
     },
   };
 }

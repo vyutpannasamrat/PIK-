@@ -72,6 +72,7 @@ export function createExperienceStore(initial = {}) {
     proposalsById: toMap(initial.proposalsById),
     celebrationsById: toMap(initial.celebrationsById),
     giftsById: toMap(initial.giftsById),
+    sessionsById: toMap(initial.sessionsById),
   };
 }
 
@@ -199,6 +200,23 @@ export function createExperienceService(store = createExperienceStore(), { onPer
       );
       const suggestions = DETERMINISTIC_GIFT_SUGGESTIONS[occasion] ?? DETERMINISTIC_GIFT_SUGGESTIONS.BIRTHDAY;
       return okResponse(200, { gifts, suggestions }, correlationId);
+    },
+
+    handleCreateExperienceSession(req, { correlationId, user }) {
+      const res = handleCreateExperienceSession(req, { correlationId, user });
+      if (res.status !== 201) return res;
+      if (!store.sessionsById) store.sessionsById = new Map();
+      const session = { ...res.body.data, payload: req.body?.payload ?? {}, createdAt: new Date(req.nowMs ?? Date.now()).toISOString() };
+      store.sessionsById.set(session.id, session);
+      persist();
+      return okResponse(201, session, correlationId);
+    },
+
+    handleListExperienceSessions(_req, { correlationId, user }) {
+      const sessions = [...(store.sessionsById?.values() ?? [])].filter(
+        (s) => s.creatorUserId === user.userId || s.partnerUserId === user.userId,
+      );
+      return okResponse(200, { sessions }, correlationId);
     },
   };
 }

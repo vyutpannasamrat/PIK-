@@ -358,6 +358,8 @@ export function createPersistenceRepository({
         storiesById: new Map(s.storiesById ?? []),
         groupsById: new Map(s.groupsById ?? []),
         groupPostsByGroupId: new Map(s.groupPostsByGroupId ?? []),
+        savedPostsByUserId: new Map(s.savedPostsByUserId ?? []),
+        followingByUserId: new Map(s.followingByUserId ?? []),
         reports: s.reports ?? [],
       };
     },
@@ -370,6 +372,8 @@ export function createPersistenceRepository({
           storiesById: Array.from(store.storiesById.entries()),
           groupsById: Array.from(store.groupsById.entries()),
           groupPostsByGroupId: Array.from(store.groupPostsByGroupId.entries()),
+          savedPostsByUserId: Array.from((store.savedPostsByUserId ?? new Map()).entries()),
+          followingByUserId: Array.from((store.followingByUserId ?? new Map()).entries()),
           reports: store.reports,
         },
         relationalRepos ? () => relationalRepos.saveSocialRelational(store) : null,
@@ -383,6 +387,7 @@ export function createPersistenceRepository({
         proposalsById: new Map(e.proposalsById ?? []),
         celebrationsById: new Map(e.celebrationsById ?? []),
         giftsById: new Map(e.giftsById ?? []),
+        sessionsById: new Map(e.sessionsById ?? []),
       };
     },
     saveExperienceSnapshot(store) {
@@ -390,6 +395,7 @@ export function createPersistenceRepository({
         proposalsById: Array.from(store.proposalsById.entries()),
         celebrationsById: Array.from(store.celebrationsById.entries()),
         giftsById: Array.from(store.giftsById.entries()),
+        sessionsById: Array.from((store.sessionsById ?? new Map()).entries()),
       });
     },
 
