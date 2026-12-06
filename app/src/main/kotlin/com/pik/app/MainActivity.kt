@@ -5,10 +5,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -18,14 +20,16 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.pik.core.designsystem.PikTheme
 import com.pik.core.navigation.PikRoute
 import com.pik.core.navigation.PikTopLevelTab
@@ -42,24 +46,24 @@ import com.pik.feature.recommendations.ExploreScreen
 import com.pik.feature.safety.ConsentCentreScreen
 import dagger.hilt.android.AndroidEntryPoint
 
-private enum class YouSubScreen { ROOT, CONNECTION_PORTAL, DUO_WALLET, CONSENT_CENTRE }
-
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    private val mainViewModel: MainViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         SecureScreenFlag.enable(this) // REM-013: Prevent screenshots/recents leakage on sensitive screens
         enableEdgeToEdge()
         setContent {
             PikTheme {
-                PikNavRoot()
+                PikNavRoot(mainViewModel = mainViewModel)
             }
         }
     }
 }
 
 @Composable
-private fun PikNavRoot() {
+private fun PikNavRoot(mainViewModel: MainViewModel) {
     val navController = rememberNavController()
     NavHost(navController = navController, startDestination = PikRoute.Auth) {
         composable<PikRoute.Auth> {
@@ -67,7 +71,8 @@ private fun PikNavRoot() {
         }
         composable<PikRoute.Onboarding> {
             OnboardingScreen(
-                onComplete = {
+                onComplete = { modes ->
+                    mainViewModel.persistOnboardingModes(modes)
                     navController.navigate(PikRoute.Home) {
                         popUpTo<PikRoute.Auth> { inclusive = true }
                     }
@@ -75,18 +80,33 @@ private fun PikNavRoot() {
             )
         }
         composable<PikRoute.Home> {
-            PikMainShell()
+            PikMainShell(
+                mainViewModel = mainViewModel,
+                onOpenConversation = { conversationId ->
+                    navController.navigate(PikRoute.InboxThread(conversationId))
+                },
+            )
+        }
+        composable<PikRoute.InboxThread> { backStackEntry ->
+            val route: PikRoute.InboxThread = backStackEntry.toRoute()
+            ChatThreadScreen(conversationId = route.conversationId)
         }
     }
 }
 
 @Composable
-private fun PikMainShell() {
-    var selectedTab by remember { mutableStateOf(PikTopLevelTab.HOME) }
-    var youSubScreen by remember { mutableStateOf(YouSubScreen.ROOT) }
+private fun PikMainShell(
+    mainViewModel: MainViewModel,
+    onOpenConversation: (String) -> Unit,
+) {
+    val selectedTabName by mainViewModel.selectedTab.collectAsStateWithLifecycle()
+    val youSubScreenName by mainViewModel.youSubScreen.collectAsStateWithLifecycle()
+
+    val selectedTab = PikTopLevelTab.entries.firstOrNull { it.name == selectedTabName } ?: PikTopLevelTab.HOME
+    val youSubScreen = YouSubScreen.entries.firstOrNull { it.name == youSubScreenName } ?: YouSubScreen.ROOT
 
     BackHandler(enabled = selectedTab == PikTopLevelTab.YOU && youSubScreen != YouSubScreen.ROOT) {
-        youSubScreen = YouSubScreen.ROOT // REM-063
+        mainViewModel.openYouSubScreen(YouSubScreen.ROOT) // REM-063
     }
 
     Scaffold(
@@ -95,12 +115,10 @@ private fun PikMainShell() {
                 PikTopLevelTab.entries.forEach { tab ->
                     NavigationBarItem(
                         selected = tab == selectedTab,
-                        onClick = {
-                            selectedTab = tab
-                            if (tab != PikTopLevelTab.YOU) youSubScreen = YouSubScreen.ROOT
-                        },
+                        onClick = { mainViewModel.selectTab(tab) },
                         icon = { Text(tab.label.take(1)) },
                         label = { Text(tab.label) },
+                        modifier = Modifier.semantics { contentDescription = "Tab ${tab.label}" },
                     )
                 }
             }
@@ -111,28 +129,28 @@ private fun PikMainShell() {
             PikTopLevelTab.HOME -> HomeFeedScreen(modifier = modifier)
             PikTopLevelTab.DISCOVER -> DiscoverScreen(modifier = modifier)
             PikTopLevelTab.CREATE -> CreateHubScreen(
-                onOpenChat = { selectedTab = PikTopLevelTab.INBOX },
+                onOpenChat = { onOpenConversation("demo-thread") },
                 modifier = modifier,
             )
             PikTopLevelTab.INBOX -> ChatThreadScreen(modifier = modifier)
             PikTopLevelTab.EXPLORE -> ExploreScreen(modifier = modifier)
             PikTopLevelTab.YOU -> when (youSubScreen) {
                 YouSubScreen.ROOT -> YouDashboardScreen(
-                    onOpenConnectionPortal = { youSubScreen = YouSubScreen.CONNECTION_PORTAL },
-                    onOpenDuoWallet = { youSubScreen = YouSubScreen.DUO_WALLET },
-                    onOpenConsentCentre = { youSubScreen = YouSubScreen.CONSENT_CENTRE },
+                    onOpenConnectionPortal = { mainViewModel.openYouSubScreen(YouSubScreen.CONNECTION_PORTAL) },
+                    onOpenDuoWallet = { mainViewModel.openYouSubScreen(YouSubScreen.DUO_WALLET) },
+                    onOpenConsentCentre = { mainViewModel.openYouSubScreen(YouSubScreen.CONSENT_CENTRE) },
                     modifier = modifier,
                 )
                 YouSubScreen.CONNECTION_PORTAL -> SubScreenWrapper(
-                    onBack = { youSubScreen = YouSubScreen.ROOT },
+                    onBack = { mainViewModel.openYouSubScreen(YouSubScreen.ROOT) },
                     modifier = modifier,
                 ) { ConnectionPortalScreen() }
                 YouSubScreen.DUO_WALLET -> SubScreenWrapper(
-                    onBack = { youSubScreen = YouSubScreen.ROOT },
+                    onBack = { mainViewModel.openYouSubScreen(YouSubScreen.ROOT) },
                     modifier = modifier,
                 ) { DuoWalletScreen() }
                 YouSubScreen.CONSENT_CENTRE -> SubScreenWrapper(
-                    onBack = { youSubScreen = YouSubScreen.ROOT },
+                    onBack = { mainViewModel.openYouSubScreen(YouSubScreen.ROOT) },
                     modifier = modifier,
                 ) { ConsentCentreScreen() }
             }
@@ -146,9 +164,16 @@ private fun SubScreenWrapper(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
+    val backLabel = stringResource(R.string.back_to_you)
     Column(modifier = modifier) {
-        OutlinedButton(onClick = onBack, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            Text("Back to You")
+        OutlinedButton(
+            onClick = onBack,
+            modifier = Modifier
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                .semantics { contentDescription = backLabel },
+        ) {
+            Text(backLabel)
         }
         content()
     }
@@ -163,8 +188,13 @@ private fun CreateHubScreen(
         modifier = modifier.padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Create", style = MaterialTheme.typography.headlineSmall)
-        Text("Share a Post, Story, Reel, Pik Moment, or Mutual Activity Proposal.")
-        Button(onClick = onOpenChat) { Text("Start a Pik Chat Moment") }
+        Text(stringResource(R.string.create_title), style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.create_subtitle))
+        Button(
+            onClick = onOpenChat,
+            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+        ) {
+            Text(stringResource(R.string.start_pik_chat_moment))
+        }
     }
 }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AssistChip
@@ -24,6 +25,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.pik.domain.chat.ChatMessage
 import com.pik.domain.chat.ChatThemeMode
@@ -63,6 +66,9 @@ fun ChatThreadScreen(
                     thread = thread.copy(themeMode = next)
                 },
                 label = { Text(thread.themeMode.name.replace('_', ' ')) },
+                modifier = Modifier
+                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                    .semantics { contentDescription = "Toggle chat theme" },
             )
         }
 
@@ -80,9 +86,13 @@ fun ChatThreadScreen(
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             PrimaryReaction.entries.forEach { reaction ->
+                                val label = reaction.name.lowercase().replaceFirstChar { it.uppercase() }
                                 AssistChip(
                                     onClick = { thread = thread.withReaction(msg.id, "me", reaction) },
-                                    label = { Text(reaction.name.lowercase().replaceFirstChar { it.uppercase() }) },
+                                    label = { Text(label) },
+                                    modifier = Modifier
+                                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                        .semantics { contentDescription = "React $label" },
                                 )
                             }
                         }
@@ -101,6 +111,9 @@ fun ChatThreadScreen(
             )
             Button(
                 enabled = thread.draftText.isNotBlank(),
+                modifier = Modifier
+                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                    .semantics { contentDescription = "Send encrypted message" },
                 onClick = {
                     val newMsg = ChatMessage(
                         id = UUID.randomUUID().toString(),

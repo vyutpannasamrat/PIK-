@@ -5,21 +5,42 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.SecretKeySpec
 
 /**
- * Per-attachment AES-256-GCM cipher with explicit SecureRandom 96-bit nonce and
- * AAD metadata binding (attachmentId + conversationId) per REM-019 / NG-05.
+ * Per-attachment AES-256-GCM cipher with explicit SecureRandom 96-bit nonce,
+ * AAD metadata binding (attachmentId + conversationId), and Keystore key wrapping (SEC-06 / REM-018 / REM-019).
  */
 object AttachmentAesGcmCipher {
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
     private const val NONCE_BYTES = 12
     private const val TAG_BITS = 128
+    private const val ATTACHMENT_WRAP_ALIAS = "pik_attachment_wrap_key"
     private val secureRandom = SecureRandom()
 
     fun generateAttachmentKey(): SecretKey {
         val generator = KeyGenerator.getInstance("AES")
-        generator.init(256)
+        generator.init(256, secureRandom)
         return generator.generateKey()
+    }
+
+    fun wrapAttachmentKey(
+        attachmentKey: SecretKey,
+        keystoreCryptoManager: KeystoreCryptoManager,
+    ): ByteArray {
+        return keystoreCryptoManager.encrypt(ATTACHMENT_WRAP_ALIAS, attachmentKey.encoded)
+    }
+
+    fun unwrapAttachmentKey(
+        wrappedKey: ByteArray,
+        keystoreCryptoManager: KeystoreCryptoManager,
+    ): SecretKey {
+        val raw = keystoreCryptoManager.decrypt(ATTACHMENT_WRAP_ALIAS, wrappedKey)
+        return try {
+            SecretKeySpec(raw, "AES")
+        } finally {
+            raw.fill(0)
+        }
     }
 
     fun encrypt(

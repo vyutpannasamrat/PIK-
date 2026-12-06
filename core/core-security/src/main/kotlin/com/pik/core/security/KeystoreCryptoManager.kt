@@ -19,6 +19,7 @@ import javax.inject.Singleton
 /**
  * Hardware-backed Android Keystore / StrongBox AEAD key manager (OWASP MASVS-CRYPTO).
  * Gracefully falls back to TEE/Keystore when StrongBoxUnavailableException is thrown.
+ * Uses fixed-size payload format: [12-byte GCM IV][ciphertext + 16-byte tag] (SEC-05 / Report 5).
  */
 @Singleton
 class KeystoreCryptoManager @Inject constructor(
@@ -29,17 +30,18 @@ class KeystoreCryptoManager @Inject constructor(
     fun encrypt(alias: String, plaintext: ByteArray): ByteArray {
         val secretKey = getOrCreateAesKey(alias)
         val cipher = Cipher.getInstance(TRANSFORMATION)
+        // Android Keystore enforces randomized encryption internally when randomizedEncryptionRequired = true.
         cipher.init(Cipher.ENCRYPT_MODE, secretKey)
         val iv = cipher.iv
+        require(iv.size == GCM_IV_BYTES) { "Expected $GCM_IV_BYTES-byte GCM IV, got ${iv.size}" }
         val ciphertext = cipher.doFinal(plaintext)
-        return byteArrayOf(iv.size.toByte()) + iv + ciphertext
+        return iv + ciphertext
     }
 
     fun decrypt(alias: String, payload: ByteArray): ByteArray {
-        require(payload.size > 2) { "Invalid encrypted payload" }
-        val ivLength = payload[0].toInt() and 0xFF
-        val iv = payload.copyOfRange(1, 1 + ivLength)
-        val ciphertext = payload.copyOfRange(1 + ivLength, payload.size)
+        require(payload.size > GCM_IV_BYTES + GCM_TAG_BYTES) { "Invalid encrypted payload" }
+        val iv = payload.copyOfRange(0, GCM_IV_BYTES)
+        val ciphertext = payload.copyOfRange(GCM_IV_BYTES, payload.size)
         val secretKey = getOrCreateAesKey(alias)
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.DECRYPT_MODE, secretKey, GCMParameterSpec(GCM_TAG_BITS, iv))
@@ -89,6 +91,8 @@ class KeystoreCryptoManager @Inject constructor(
     companion object {
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
+        private const val GCM_IV_BYTES = 12
+        private const val GCM_TAG_BYTES = 16
         private const val GCM_TAG_BITS = 128
     }
 }

@@ -3,8 +3,8 @@ package com.pik.core.navigation
 import kotlinx.serialization.Serializable
 
 /**
- * Locked 6-Tab Navigation Architecture (GAP-PROD-007 / ADR-019):
- * Home, Discover, Create, Inbox, Explore, You — plus Auth & Onboarding entry routes.
+ * Locked 6-Tab Navigation Architecture (GAP-PROD-007 / ADR-019 / REM-009):
+ * Home, Discover, Create, Inbox (with InboxThread deep-link route), Explore, You — plus Auth & Onboarding entry routes.
  */
 sealed interface PikRoute {
     @Serializable data object Auth : PikRoute
@@ -14,6 +14,7 @@ sealed interface PikRoute {
     @Serializable data object Discover : PikRoute
     @Serializable data object Create : PikRoute
     @Serializable data object Inbox : PikRoute
+    @Serializable data class InboxThread(val conversationId: String) : PikRoute
     @Serializable data object Explore : PikRoute
     @Serializable data object You : PikRoute
 }

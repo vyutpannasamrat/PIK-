@@ -4,4 +4,7 @@
     <string name="welcome_title">Welcome to Pik</string>
     <string name="welcome_subtitle">Strictly 18+ human-connection platform. Your privacy is the default.</string>
     <string name="back_to_you">Back to You</string>
+    <string name="create_title">Create</string>
+    <string name="create_subtitle">Share a Post, Story, Reel, Pik Moment, or Mutual Activity Proposal.</string>
+    <string name="start_pik_chat_moment">Start a Pik Chat Moment</string>
 </resources>
