@@ -27,6 +27,7 @@
 - [PSYCHOLOGY_AND_SCIENTIFIC_FOUNDATION.md](04_ANALYTICS_AND_RESEARCH/PSYCHOLOGY_AND_SCIENTIFIC_FOUNDATION.md) — 100 Frameworks, 250-Concept Engine, 300-Topic Playbook & Evidence Classification Rules
 - [RESEARCH_SOURCE_SURVEY_AND_TRACEABILITY.md](04_ANALYTICS_AND_RESEARCH/RESEARCH_SOURCE_SURVEY_AND_TRACEABILITY.md) — `SRC-0001`–`0074`, `SUR-0001`–`0005`, `EXP-0001`–`0003`, Dataset Registry & Research-to-Code Traceability
 - [PIK_RESEARCH_TO_PRODUCT_TRACEABILITY_MATRIX.md](04_ANALYTICS_AND_RESEARCH/PIK_RESEARCH_TO_PRODUCT_TRACEABILITY_MATRIX.md) — **PIK Research-to-Product Engine** (Bidirectional Research ↔ Feature Map + [research_to_product_registry.json](04_ANALYTICS_AND_RESEARCH/research_to_product_registry.json))
+- [PIK_EXHAUSTIVE_RESEARCH_PROGRAMME.md](04_ANALYTICS_AND_RESEARCH/PIK_EXHAUSTIVE_RESEARCH_PROGRAMME.md) — 14-Deliverable Research Extraction Programme (`82` items, `24` applications, live counts + [research_source_catalogue.json](04_ANALYTICS_AND_RESEARCH/research_source_catalogue.json))
 
 ### `05_GOVERNANCE_AND_DELIVERY/` — Backlog, ADRs, Status & Cleanup Audit
 - [ENGINEERING_BACKLOG_AND_READINESS.md](05_GOVERNANCE_AND_DELIVERY/ENGINEERING_BACKLOG_AND_READINESS.md) — Build Plan (`P0`–`P4`), 17 Readiness Blockers (`GO`/`NO-GO`), Infra Cost Tiers, QA & OWASP MASTG Runbook
