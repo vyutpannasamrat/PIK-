@@ -27,4 +27,20 @@ object PikDatabaseMigrations {
             )
         }
     }
+
+    val MIGRATION_2_3 = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS user_sessions (
+                    userId TEXT NOT NULL PRIMARY KEY,
+                    displayName TEXT NOT NULL,
+                    activeMode TEXT NOT NULL,
+                    isAgeVerified INTEGER NOT NULL,
+                    updatedAtEpochMs INTEGER NOT NULL
+                )
+                """.trimIndent(),
+            )
+        }
+    }
 }

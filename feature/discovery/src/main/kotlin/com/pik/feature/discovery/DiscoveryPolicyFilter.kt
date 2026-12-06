@@ -27,7 +27,8 @@ class DiscoveryPolicyFilter {
             if (!modeMatches) return@filter false
 
             val maxKm = preferences.maxDistanceKm
-            if (maxKm != null && candidate.distanceKm != null && candidate.distanceKm > maxKm) {
+            val distKm = candidate.distanceKm
+            if (maxKm != null && distKm != null && distKm > maxKm) {
                 return@filter false
             }
 

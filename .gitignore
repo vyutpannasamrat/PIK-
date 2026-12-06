@@ -1,11 +1,13 @@
 # Gradle & Android build artifacts
 *.iml
 .gradle/
+.kotlin/
 build/
 **/build/
 local.properties
 .cxx/
 captures/
+.pik-data/
 
 # IDE
 .idea/

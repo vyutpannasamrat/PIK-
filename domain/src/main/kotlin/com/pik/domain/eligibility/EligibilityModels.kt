@@ -48,3 +48,10 @@ data class EligibilityDecision(
     val reasonCode: String,
     val usedInternalOverride: Boolean = false,
 )
+
+interface EligibilityRepository {
+    suspend fun evaluateServerEligibility(
+        featureKey: String,
+        activeMode: ConnectionMode,
+    ): Result<EligibilityDecision>
+}

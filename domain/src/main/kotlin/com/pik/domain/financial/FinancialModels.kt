@@ -43,8 +43,43 @@ enum class BreakupSettlementStatus {
 }
 
 data class BreakupSettlementSummary(
-    val connectionId: String,
+    val connectionId: String = "",
     val netAgreedBalance: BigDecimal,
+    val currencyCode: String = "INR",
     val status: BreakupSettlementStatus,
     val newSharedRecordsFrozen: Boolean = true,
+    val giftsExcludedFromDebt: Boolean = true,
 )
+
+data class ExperienceProposal(
+    val id: String,
+    val title: String,
+    val category: String,
+    val partnerUserId: String,
+    val status: String,
+)
+
+data class GiftsBundle(
+    val gifts: List<GiftRecord>,
+    val suggestions: List<String>,
+)
+
+interface DuoExpenseRepository {
+    suspend fun createExpense(
+        connectionId: String,
+        title: String,
+        totalAmount: BigDecimal,
+        shares: List<ExpenseShare>,
+        idempotencyKey: String,
+    ): Result<ExpenseRecord>
+
+    suspend fun listExpenses(connectionId: String): Result<Pair<BigDecimal, List<ExpenseRecord>>>
+    suspend fun confirmSettlement(connectionId: String): Result<BigDecimal>
+}
+
+interface ExperienceRepository {
+    suspend fun createProposal(title: String, category: String, partnerUserId: String): Result<ExperienceProposal>
+    suspend fun respondProposal(proposalId: String, confirm: Boolean): Result<ExperienceProposal>
+    suspend fun recordGift(recipientUserId: String, occasion: String, title: String): Result<GiftRecord>
+    suspend fun listGifts(occasion: String): Result<GiftsBundle>
+}

@@ -6,27 +6,37 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pik.core.designsystem.PikPrimaryButton
+import com.pik.core.designsystem.PikSurfaceCard
+import com.pik.core.designsystem.PikTextField
 
 @Composable
 fun ConsentCentreScreen(modifier: Modifier = Modifier) {
     val stateHolder = remember { SafetyConsentStateHolder() }
     val consents by stateHolder.consents.collectAsStateWithLifecycle()
+    var blockInput by remember { mutableStateOf("") }
+    var blockedList by remember { mutableStateOf(emptyList<String>()) }
 
     Column(
-        modifier = modifier.fillMaxSize().padding(16.dp),
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Consent Centre", style = MaterialTheme.typography.headlineSmall)
+        Text("Consent & Safety Centre", style = MaterialTheme.typography.headlineSmall)
         Text("All sensitive permissions default OFF. Withdraw consent anytime.", style = MaterialTheme.typography.bodySmall)
         consents.values.forEach { pref ->
             Row(
@@ -39,6 +49,31 @@ fun ConsentCentreScreen(modifier: Modifier = Modifier) {
                     checked = pref.granted,
                     onCheckedChange = { stateHolder.setConsent(pref.scope, it) },
                 )
+            }
+        }
+
+        PikSurfaceCard {
+            Text("Blocked Users & Essential Safety Controls", style = MaterialTheme.typography.titleMedium)
+            PikTextField(value = blockInput, onValueChange = { blockInput = it }, label = "User ID to block")
+            PikPrimaryButton(
+                text = "Block User",
+                onClick = {
+                    if (blockInput.isNotBlank() && blockInput !in blockedList) {
+                        blockedList = blockedList + blockInput.trim()
+                        blockInput = ""
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            )
+            blockedList.forEach { id ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(id)
+                    TextButton(onClick = { blockedList = blockedList - id }) { Text("Unblock") }
+                }
             }
         }
     }

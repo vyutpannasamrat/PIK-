@@ -44,4 +44,24 @@ data class ChatMessage(
     val deliveryState: MessageDeliveryState,
     val reactions: Map<String, PrimaryReaction> = emptyMap(),
     val createdAtEpochMs: Long,
+    val deletedForAll: Boolean = false,
 )
+
+data class ChatConversation(
+    val id: String,
+    val members: List<String>,
+    val updatedAt: String,
+)
+
+interface ChatRepository {
+    suspend fun listConversations(): Result<List<ChatConversation>>
+    suspend fun getMessages(conversationId: String): Result<List<ChatMessage>>
+    suspend fun sendEncryptedMessage(
+        conversationId: String,
+        members: List<String>,
+        clientIdempotencyKey: String,
+        ciphertextB64: String,
+    ): Result<ChatMessage>
+    suspend fun markDeliveryState(messageId: String, state: MessageDeliveryState): Result<ChatMessage>
+    suspend fun deleteMessage(messageId: String): Result<ChatMessage>
+}

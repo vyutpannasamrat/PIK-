@@ -8,7 +8,19 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.StateFlow
 import javax.inject.Inject
 
-enum class YouSubScreen { ROOT, CONNECTION_PORTAL, DUO_WALLET, CONSENT_CENTRE, HELP_SUPPORT }
+enum class YouSubScreen {
+    ROOT,
+    PROFILE_EDITOR,
+    MATCHING_REQUESTS,
+    COMMUNITIES,
+    GIFTS,
+    SETTINGS,
+    RELATIONSHIP_INSIGHTS,
+    CONNECTION_PORTAL,
+    DUO_WALLET,
+    CONSENT_CENTRE,
+    HELP_SUPPORT,
+}
 
 /**
  * Process-death-safe navigation and onboarding state holder (REM-009 / Report 4 / Report 12 #3).

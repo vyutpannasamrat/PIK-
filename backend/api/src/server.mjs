@@ -3,15 +3,27 @@ import { pathToFileURL } from "node:url";
 import { randomUUID } from "node:crypto";
 import { errorResponse, okResponse, SlidingWindowRateLimiter, withZeroTrustGuard } from "./middleware.mjs";
 import { handleDiscoveryQuery } from "./discovery.mjs";
-import { createChatRelay } from "./chat.mjs";
-import { handleBreakupSettlement } from "./finance.mjs";
-import { handleModerationDecision } from "./moderation.mjs";
+import { createChatRelay, createChatStore } from "./chat.mjs";
+import { createFinanceService, createFinanceStore, handleBreakupSettlement } from "./finance.mjs";
+import { createSafetyService, createSafetyStore, handleModerationDecision } from "./moderation.mjs";
 import { handleMutualRankTransition } from "./connection.mjs";
-import { handleDsarAccountDeletion } from "./dsar.mjs";
+import { createDsarService, createDsarStore, handleDsarAccountDeletion } from "./dsar.mjs";
 import { handleCreatePromise } from "./promises.mjs";
-import { createSupportService } from "./support.mjs";
+import { createSupportService, createSupportStore } from "./support.mjs";
 import { handleEvaluateEligibility } from "./eligibility.mjs";
-import { handleCreateExperienceSession } from "./experiences.mjs";
+import { createExperienceService, createExperienceStore, handleCreateExperienceSession } from "./experiences.mjs";
+import { createFeaturesStore, createRemainingFeaturesService } from "./remaining_features.mjs";
+import { createMediaService, createMediaStore } from "./media.mjs";
+import { createRealtimeService, createRealtimeStore } from "./realtime.mjs";
+import { createPlatformServices, createPlatformStore } from "./platform_services.mjs";
+import { createAdminOpsService, createAdminStore } from "./admin_ops.mjs";
+import { ADMIN_CONSOLE_HTML } from "./admin_console_html.mjs";
+import { createMetricsRegistry, resolveEnvironmentConfig } from "./observability_resilience.mjs";
+import { createPersistenceRepository } from "./db.mjs";
+import { createAuthService, createAuthStore } from "./auth.mjs";
+import { createProfileService, createProfileStore } from "./profile.mjs";
+import { createMatchingService, createMatchingStore } from "./matching.mjs";
+import { createSocialService, createSocialStore } from "./social.mjs";
 
 const MAX_BODY_BYTES = 1_048_576; // 1 MiB
 
@@ -60,16 +72,239 @@ export function createPikHttpServer({
   jwtSecret = process.env.SUPABASE_JWT_SECRET,
   corsOrigin = process.env.PIK_CORS_ORIGIN ?? "https://app.pik.internal",
   rateLimiter = new SlidingWindowRateLimiter(60, 60_000),
+  repository = createPersistenceRepository(),
+  allowVerificationWebhook = false,
+  allowTestBillingWebhook = false,
 } = {}) {
-  const chatRelay = createChatRelay();
-  const support = createSupportService();
+  const initialSafety = repository.loadSafetySnapshot?.() ?? null;
+  const safetyStore = createSafetyStore(initialSafety ?? undefined);
+  const safety = createSafetyService(safetyStore, {
+    onPersist: (store) => repository.saveSafetySnapshot?.(store),
+  });
+  const initialChat = repository.loadChatSnapshot?.() ?? null;
+  const chatStore = createChatStore(initialChat ?? undefined);
+  const chatRelay = createChatRelay(chatStore, {
+    onPersist: (store) => repository.saveChatSnapshot?.(store),
+    isBlockedBetween: safety.isBlockedBetween,
+  });
+  const initialSocial = repository.loadSocialSnapshot?.() ?? null;
+  const socialStore = createSocialStore(initialSocial ?? undefined);
+  const social = createSocialService(socialStore, {
+    onPersist: (store) => repository.saveSocialSnapshot?.(store),
+    isBlockedBetween: safety.isBlockedBetween,
+  });
+  const initialExp = repository.loadExperienceSnapshot?.() ?? null;
+  const experienceStore = createExperienceStore(initialExp ?? undefined);
+  const experiences = createExperienceService(experienceStore, {
+    onPersist: (store) => repository.saveExperienceSnapshot?.(store),
+  });
+  const initialFin = repository.loadFinanceSnapshot?.() ?? null;
+  const financeStore = createFinanceStore(initialFin ?? undefined);
+  const finance = createFinanceService(financeStore, {
+    onPersist: (store) => repository.saveFinanceSnapshot?.(store),
+  });
+  const initialFeatures = repository.loadFeaturesSnapshot?.() ?? null;
+  const featuresStore = createFeaturesStore(initialFeatures ?? undefined);
+  const features = createRemainingFeaturesService(featuresStore, {
+    onPersist: (store) => repository.saveFeaturesSnapshot?.(store),
+  });
+  const mediaStore = createMediaStore(repository.loadMediaSnapshot?.() ?? undefined);
+  const media = createMediaService(mediaStore, {
+    onPersist: (store) => repository.saveMediaSnapshot?.(store),
+  });
+  const realtime = createRealtimeService(createRealtimeStore());
+  const platformStore = createPlatformStore(repository.loadPlatformSnapshot?.() ?? undefined);
+  const platform = createPlatformServices(platformStore, {
+    allowTestBillingWebhook,
+    onPersist: (store) => repository.savePlatformSnapshot?.(store),
+  });
+  const initialSupport = repository.loadSupportSnapshot();
+  const supportStore = createSupportStore(initialSupport ?? undefined);
+  const support = createSupportService(supportStore, {
+    onPersist: (store) => repository.saveSupportSnapshot(store),
+  });
+  const adminStore = createAdminStore(repository.loadAdminSnapshot?.() ?? undefined);
+  const adminOps = createAdminOpsService(adminStore, {
+    safetyStore,
+    supportStore,
+    jwtSecret: jwtSecret || "pik-local-dev-jwt-secret-change-in-prod",
+    onPersist: (store) => repository.saveAdminSnapshot?.(store),
+    onPersistSafety: (store) => repository.saveSafetySnapshot?.(store),
+    onPersistSupport: (store) => repository.saveSupportSnapshot?.(store),
+  });
+  const initialAuth = repository.loadAuthSnapshot?.() ?? null;
+  const authStore = createAuthStore(initialAuth ?? undefined);
+  const auth = createAuthService(authStore, {
+    jwtSecret: jwtSecret || "pik-local-dev-jwt-secret-change-in-prod",
+    allowVerificationWebhook,
+    onPersist: (store) => repository.saveAuthSnapshot?.(store),
+  });
+  const initialProfile = repository.loadProfileSnapshot?.() ?? null;
+  const profileStore = createProfileStore(initialProfile ?? undefined);
+  const profile = createProfileService(profileStore, {
+    onPersist: (store) => repository.saveProfileSnapshot?.(store),
+  });
+  const initialMatching = repository.loadMatchingSnapshot?.() ?? null;
+  const matchingStore = createMatchingStore(initialMatching ?? undefined);
+  const matching = createMatchingService(matchingStore, {
+    onPersist: (store) => repository.saveMatchingSnapshot?.(store),
+  });
+  const dsarStore = createDsarStore(repository.loadDsarSnapshot?.() ?? undefined);
+  const metrics = createMetricsRegistry();
+  const envConfig = resolveEnvironmentConfig();
+  const dsar = createDsarService(dsarStore, {
+    authStore,
+    profileStore,
+    platformStore,
+    mediaStore,
+    socialStore,
+    financeStore,
+    featuresStore,
+    onPersistDsar: (store) => repository.saveDsarSnapshot?.(store),
+    onPersistAll: () => {
+      repository.saveAuthSnapshot?.(authStore);
+      repository.saveProfileSnapshot?.(profileStore);
+      repository.savePlatformSnapshot?.(platformStore);
+      repository.saveMediaSnapshot?.(mediaStore);
+      repository.saveSocialSnapshot?.(socialStore);
+      repository.saveFinanceSnapshot?.(financeStore);
+      repository.saveFeaturesSnapshot?.(featuresStore);
+    },
+  });
+
+  function guardWithActiveSession(handler) {
+    return withZeroTrustGuard(
+      (req, ctx) => {
+        const sid = ctx.user?.claims?.sid;
+        if (sid && !auth.isSessionActive(sid)) {
+          return errorResponse(401, "SESSION_REVOKED", "Session has been revoked or expired.", ctx.correlationId);
+        }
+        return handler(req, ctx);
+      },
+      { rateLimiter, jwtSecret },
+    );
+  }
+
   const routes = new Map([
+    ["POST /api/v1/auth/register", (req) => auth.handleRegister(req, { correlationId: req.headers?.["x-correlation-id"] || randomUUID() })],
+    ["POST /api/v1/auth/login", (req) => auth.handleLogin(req, { correlationId: req.headers?.["x-correlation-id"] || randomUUID() })],
+    ["POST /api/v1/auth/refresh", (req) => auth.handleRefreshSession(req, { correlationId: req.headers?.["x-correlation-id"] || randomUUID() })],
+    ["POST /api/v1/auth/recovery/request", (req) => auth.handleRecoveryRequest(req, { correlationId: req.headers?.["x-correlation-id"] || randomUUID() })],
+    ["POST /api/v1/auth/verification/webhook", (req) => auth.handleVerificationWebhook(req, { correlationId: req.headers?.["x-correlation-id"] || randomUUID() })],
+    ["POST /api/v1/auth/logout", guardWithActiveSession(auth.handleLogout)],
+    ["GET /api/v1/auth/sessions", guardWithActiveSession(auth.handleListSessions)],
+    ["POST /api/v1/auth/sessions/revoke", guardWithActiveSession(auth.handleRevokeSessions)],
+    ["POST /api/v1/auth/delete-account", guardWithActiveSession(auth.handleDeleteAccount)],
+    ["POST /api/v1/auth/verification/start", guardWithActiveSession(auth.handleStartVerification)],
+    ["GET /api/v1/auth/verification/status", guardWithActiveSession(auth.handleGetVerificationStatus)],
+    ["POST /api/v1/consents", guardWithActiveSession(auth.handleRecordConsent)],
+    ["GET /api/v1/consents", guardWithActiveSession(auth.handleGetConsents)],
+    ["POST /api/v1/onboarding/submit", guardWithActiveSession(auth.handleSubmitOnboarding)],
+    ["GET /api/v1/profiles/me", guardWithActiveSession(profile.handleGetOwnProfile)],
+    ["PUT /api/v1/profiles/me", guardWithActiveSession(profile.handleUpsertOwnProfile)],
+    ["GET /api/v1/profiles/view", guardWithActiveSession(profile.handleViewProfile)],
+    ["POST /api/v1/profiles/me/photos", guardWithActiveSession(profile.handleAddPhoto)],
+    ["POST /api/v1/profiles/me/photos/reorder", guardWithActiveSession(profile.handleReorderPhotos)],
+    ["POST /api/v1/profiles/me/photos/delete", guardWithActiveSession(profile.handleDeletePhoto)],
+    ["PUT /api/v1/profiles/me/modes", guardWithActiveSession(profile.handleConfigureMode)],
+    ["GET /api/v1/questionnaire/next", guardWithActiveSession(profile.handleGetNextQuestion)],
+    ["POST /api/v1/questionnaire/responses", guardWithActiveSession(profile.handleSubmitQuestionResponse)],
+    ["POST /api/v1/profiles/block", guardWithActiveSession(profile.handleBlockUser)],
+    ["POST /api/v1/profiles/report", guardWithActiveSession(profile.handleReportProfile)],
+    ["POST /api/v1/matches/requests", guardWithActiveSession(matching.handleSendRequest)],
+    ["POST /api/v1/matches/requests/respond", guardWithActiveSession(matching.handleRespondRequest)],
+    ["POST /api/v1/matches/requests/cancel", guardWithActiveSession(matching.handleCancelRequest)],
+    ["GET /api/v1/matches/requests", guardWithActiveSession(matching.handleListRequests)],
+    ["GET /api/v1/matches", guardWithActiveSession(matching.handleListMatches)],
     ["POST /api/v1/discovery", withZeroTrustGuard(handleDiscoveryQuery, { rateLimiter, jwtSecret })],
-    ["POST /api/v1/chat/messages", withZeroTrustGuard(chatRelay, { rateLimiter, jwtSecret })],
+    ["POST /api/v1/chat/messages", guardWithActiveSession(chatRelay)],
+    ["GET /api/v1/chat/conversations", guardWithActiveSession(chatRelay.handleListConversations)],
+    ["GET /api/v1/chat/messages", guardWithActiveSession(chatRelay.handleGetMessages)],
+    ["POST /api/v1/chat/messages/status", guardWithActiveSession(chatRelay.handleUpdateDeliveryState)],
+    ["POST /api/v1/chat/messages/delete", guardWithActiveSession(chatRelay.handleDeleteMessage)],
+    ["POST /api/v1/safety/block", guardWithActiveSession(safety.handleBlockUser)],
+    ["POST /api/v1/safety/unblock", guardWithActiveSession(safety.handleUnblockUser)],
+    ["GET /api/v1/safety/blocks", guardWithActiveSession(safety.handleListBlocks)],
+    ["POST /api/v1/safety/reports", guardWithActiveSession(safety.handleCreateReport)],
+    ["GET /api/v1/safety/moderation/cases", guardWithActiveSession(safety.handleListCases)],
+    ["POST /api/v1/safety/moderation/assign", guardWithActiveSession(safety.handleAssignReviewer)],
+    ["POST /api/v1/safety/moderation/decide", guardWithActiveSession(safety.handleDecideCase)],
+    ["POST /api/v1/safety/moderation/appeal", guardWithActiveSession(safety.handleSubmitAppeal)],
+    ["GET /api/v1/safety/moderation/audit-logs", guardWithActiveSession(safety.handleGetAuditLogs)],
+    ["POST /api/v1/social/posts", guardWithActiveSession(social.handleCreatePost)],
+    ["PUT /api/v1/social/posts", guardWithActiveSession(social.handleEditPost)],
+    ["POST /api/v1/social/posts/delete", guardWithActiveSession(social.handleDeletePost)],
+    ["GET /api/v1/social/feed", guardWithActiveSession(social.handleGetFeed)],
+    ["POST /api/v1/social/posts/react", guardWithActiveSession(social.handleReactPost)],
+    ["POST /api/v1/social/posts/comments", guardWithActiveSession(social.handleAddComment)],
+    ["POST /api/v1/social/stories", guardWithActiveSession(social.handleCreateStory)],
+    ["GET /api/v1/social/stories", guardWithActiveSession(social.handleListStories)],
+    ["POST /api/v1/social/stories/view", guardWithActiveSession(social.handleViewStory)],
+    ["POST /api/v1/social/stories/delete", guardWithActiveSession(social.handleDeleteStory)],
+    ["POST /api/v1/social/groups", guardWithActiveSession(social.handleCreateGroup)],
+    ["GET /api/v1/social/groups", guardWithActiveSession(social.handleListGroups)],
+    ["POST /api/v1/social/groups/join", guardWithActiveSession(social.handleJoinGroup)],
+    ["POST /api/v1/social/groups/leave", guardWithActiveSession(social.handleLeaveGroup)],
+    ["POST /api/v1/social/groups/invite", guardWithActiveSession(social.handleInviteToGroup)],
+    ["POST /api/v1/social/groups/posts", guardWithActiveSession(social.handleCreateGroupPost)],
+    ["GET /api/v1/social/groups/posts", guardWithActiveSession(social.handleListGroupPosts)],
+    ["POST /api/v1/social/groups/moderate", guardWithActiveSession(social.handleModerateGroup)],
     ["POST /api/v1/finance/breakup-settlement", withZeroTrustGuard(handleBreakupSettlement, { rateLimiter, jwtSecret })],
+    ["POST /api/v1/finance/expenses", guardWithActiveSession(finance.handleCreateExpense)],
+    ["PUT /api/v1/finance/expenses", guardWithActiveSession(finance.handleEditExpense)],
+    ["GET /api/v1/finance/expenses", guardWithActiveSession(finance.handleListExpenses)],
+    ["GET /api/v1/finance/export", guardWithActiveSession(finance.handleExportLedger)],
+    ["POST /api/v1/finance/settlements/confirm", guardWithActiveSession(finance.handleConfirmSettlement)],
+    ["POST /api/v1/experiences/proposals", guardWithActiveSession(experiences.handleCreateProposal)],
+    ["POST /api/v1/experiences/proposals/respond", guardWithActiveSession(experiences.handleRespondProposal)],
+    ["GET /api/v1/experiences/proposals", guardWithActiveSession(experiences.handleListProposals)],
+    ["POST /api/v1/celebrations", guardWithActiveSession(experiences.handleCreateCelebration)],
+    ["GET /api/v1/celebrations", guardWithActiveSession(experiences.handleListCelebrations)],
+    ["POST /api/v1/gifts", guardWithActiveSession(experiences.handleRecordGift)],
+    ["GET /api/v1/gifts", guardWithActiveSession(experiences.handleListGifts)],
+    ["GET /api/v1/analytics/insights", guardWithActiveSession(features.handleGetRelationshipInsights)],
+    ["POST /api/v1/promises/create", guardWithActiveSession(features.handleCreatePersistentPromise)],
+    ["POST /api/v1/promises/respond", guardWithActiveSession(features.handleRespondPromise)],
+    ["GET /api/v1/promises", guardWithActiveSession(features.handleListPromises)],
+    ["POST /api/v1/selfcare/habits", guardWithActiveSession(features.handleLogHabit)],
+    ["GET /api/v1/selfcare", guardWithActiveSession(features.handleListSelfCareAndAchievements)],
+    ["GET /api/v1/settings", guardWithActiveSession(features.handleGetSettings)],
+    ["PUT /api/v1/settings", guardWithActiveSession(features.handleUpdateSettings)],
+    ["GET /api/v1/privacy/dsar/export", guardWithActiveSession(features.handleExportDsarData)],
+    ["POST /api/v1/media/upload-url", guardWithActiveSession(media.handleRequestUploadUrl)],
+    ["POST /api/v1/media/complete", guardWithActiveSession(media.handleCompleteUpload)],
+    ["GET /api/v1/media/signed-url", guardWithActiveSession(media.handleGetSignedUrl)],
+    ["POST /api/v1/media/delete", guardWithActiveSession(media.handleDeleteMedia)],
+    ["POST /api/v1/media/cleanup-orphans", guardWithActiveSession(media.handleCleanupOrphans)],
+    ["POST /api/v1/realtime/events", guardWithActiveSession(realtime.handlePublishEvent)],
+    ["GET /api/v1/realtime/poll", guardWithActiveSession(realtime.handlePollEvents)],
+    ["POST /api/v1/notifications/devices", guardWithActiveSession(platform.handleRegisterDevice)],
+    ["POST /api/v1/notifications/devices/revoke", guardWithActiveSession(platform.handleRevokeDevice)],
+    ["POST /api/v1/notifications/dispatch", guardWithActiveSession(platform.handleDispatchNotification)],
+    ["GET /api/v1/subscriptions/catalog", guardWithActiveSession(platform.handleGetSubscriptionCatalog)],
+    ["POST /api/v1/subscriptions/verify-purchase", guardWithActiveSession(platform.handleVerifyPurchase)],
+    ["POST /api/v1/subscriptions/manage", guardWithActiveSession(platform.handleManageSubscription)],
+    ["PUT /api/v1/location", guardWithActiveSession(platform.handleUpdateLocation)],
+    ["DELETE /api/v1/location", guardWithActiveSession(platform.handleDeleteLocation)],
+    ["POST /api/v1/admin/auth/login", (req) => adminOps.handleStaffLogin(req, { correlationId: req.headers?.["x-correlation-id"] || randomUUID() })],
+    ["GET /api/v1/admin/staff", guardWithActiveSession(adminOps.handleListStaff)],
+    ["POST /api/v1/admin/staff/suspend", guardWithActiveSession(adminOps.handleSuspendStaff)],
+    ["GET /api/v1/admin/moderation/cases", guardWithActiveSession(adminOps.handleListModerationQueue)],
+    ["POST /api/v1/admin/moderation/notes", guardWithActiveSession(adminOps.handleAddModeratorNote)],
+    ["GET /api/v1/admin/moderation/evidence", guardWithActiveSession(adminOps.handleAccessCaseEvidence)],
+    ["POST /api/v1/admin/moderation/decide", guardWithActiveSession(adminOps.handleDecideModerationCase)],
+    ["POST /api/v1/admin/moderation/legal-hold", guardWithActiveSession(adminOps.handleSetLegalHold)],
+    ["GET /api/v1/admin/support/tickets", guardWithActiveSession(adminOps.handleListSupportQueue)],
+    ["POST /api/v1/admin/support/assign", guardWithActiveSession(adminOps.handleAssignSupportTicket)],
+    ["GET /api/v1/admin/dashboard", guardWithActiveSession(adminOps.handleGetOperationalDashboard)],
+    ["GET /api/v1/admin/audit-logs", guardWithActiveSession(adminOps.handleGetAuditLogs)],
     ["POST /api/v1/moderation/decisions", withZeroTrustGuard(handleModerationDecision, { rateLimiter, jwtSecret })],
     ["POST /api/v1/connections/rank", withZeroTrustGuard(handleMutualRankTransition, { rateLimiter, jwtSecret })],
-    ["DELETE /api/v1/privacy/dsar/delete", withZeroTrustGuard(handleDsarAccountDeletion, { rateLimiter, jwtSecret })],
+    ["DELETE /api/v1/privacy/dsar/delete", guardWithActiveSession(dsar.handleDeleteAccountDsar)],
+    ["GET /api/v1/privacy/dsar/access", guardWithActiveSession(dsar.handleAccessAllData)],
+    ["GET /api/v1/privacy/dsar/requests", guardWithActiveSession(dsar.handleListDsarRequests)],
+    ["POST /api/v1/privacy/dsar/correction", guardWithActiveSession(dsar.handleCorrectionRequest)],
+    ["POST /api/v1/privacy/dsar/restrict", guardWithActiveSession(dsar.handleRestrictProcessing)],
     ["POST /api/v1/promises", withZeroTrustGuard(handleCreatePromise, { rateLimiter, jwtSecret })],
     ["GET /api/v1/support/categories", withZeroTrustGuard(support.handleGetCategories, { rateLimiter, jwtSecret })],
     ["GET /api/v1/support/articles", withZeroTrustGuard(support.handleSearchArticles, { rateLimiter, jwtSecret })],
@@ -85,7 +320,7 @@ export function createPikHttpServer({
     ["POST /api/v1/experiences", withZeroTrustGuard(handleCreateExperienceSession, { rateLimiter, jwtSecret })],
   ]);
 
-  return http.createServer(async (req, res) => {
+  const server = http.createServer(async (req, res) => {
     const correlationId = req.headers["x-correlation-id"] || randomUUID();
     const url = new URL(req.url ?? "/", "http://127.0.0.1");
 
@@ -93,12 +328,22 @@ export function createPikHttpServer({
       return sendJson(res, { status: 204, headers: { "X-Correlation-Id": correlationId }, body: null }, corsOrigin);
     }
 
+    if (req.method === "GET" && url.pathname === "/admin") {
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "X-Content-Type-Options": "nosniff" });
+      return res.end(ADMIN_CONSOLE_HTML);
+    }
+
     if (req.method === "GET" && url.pathname === "/api/v1/health") {
+      const dbHealth = repository.getHealthStatus();
       return sendJson(
         res,
-        okResponse(200, { status: "ok", service: "pik-api", version: "v1" }, correlationId),
+        okResponse(200, { status: "ok", service: "pik-api", version: "v1", env: envConfig.appEnv, ...dbHealth }, correlationId),
         corsOrigin,
       );
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/v1/metrics") {
+      return sendJson(res, okResponse(200, metrics.snapshot(), correlationId), corsOrigin);
     }
 
     const handler = routes.get(`${req.method} ${url.pathname}`);
@@ -118,18 +363,27 @@ export function createPikHttpServer({
       return sendJson(res, errorResponse(status, err.message, "Malformed or oversized JSON body.", correlationId), corsOrigin);
     }
 
+    const normalizedBody =
+      payload.body && typeof payload.body === "object" && !Array.isArray(payload.body)
+        ? payload.body
+        : payload;
     const handlerReq = {
       headers: req.headers,
       query: Object.fromEntries(url.searchParams.entries()),
       ...payload,
+      body: normalizedBody,
       conversationMembers: Array.isArray(payload.conversationMembers)
         ? new Set(payload.conversationMembers)
         : payload.conversationMembers,
     };
 
+    const t0 = performance.now();
     const result = handler(handlerReq);
+    metrics.recordRequest(performance.now() - t0, result.status);
     return sendJson(res, result, corsOrigin);
   });
+  server.adminOps = adminOps;
+  return server;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

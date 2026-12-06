@@ -62,15 +62,22 @@ const DEFAULT_ARTICLES = [
 
 const REOPEN_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 
-export function createSupportStore() {
+function toMap(value) {
+  if (value instanceof Map) return value;
+  if (Array.isArray(value)) return new Map(value);
+  if (value && typeof value === "object") return new Map(Object.entries(value));
+  return new Map();
+}
+
+export function createSupportStore(initial = {}) {
   return {
-    tickets: new Map(),
-    messagesByTicket: new Map(),
-    internalNotesByTicket: new Map(),
-    historyByTicket: new Map(),
-    auditEvents: [],
-    articles: [...DEFAULT_ARTICLES],
-    ticketSeq: 1000,
+    tickets: toMap(initial.tickets),
+    messagesByTicket: toMap(initial.messagesByTicket),
+    internalNotesByTicket: toMap(initial.internalNotesByTicket),
+    historyByTicket: toMap(initial.historyByTicket),
+    auditEvents: Array.isArray(initial.auditEvents) ? [...initial.auditEvents] : [],
+    articles: Array.isArray(initial.articles) && initial.articles.length > 0 ? [...initial.articles] : [...DEFAULT_ARTICLES],
+    ticketSeq: typeof initial.ticketSeq === "number" ? initial.ticketSeq : 1000,
   };
 }
 
@@ -78,8 +85,12 @@ function isStaffUser(user) {
   return Boolean(user?.staffId && VALID_STAFF_ROLES.has(user?.staffRole));
 }
 
-export function createSupportService(store = createSupportStore()) {
+export function createSupportService(store = createSupportStore(), { onPersist } = {}) {
   const categoryBySlug = new Map(SUPPORT_CATEGORIES.map((c) => [c.slug, c]));
+
+  function persist() {
+    onPersist?.(store);
+  }
 
   function recordAudit(staffId, action, ticketId, metadata = {}) {
     store.auditEvents.push({
@@ -148,6 +159,7 @@ export function createSupportService(store = createSupportStore()) {
       store.historyByTicket.set(id, [
         { fromStatus: "NONE", toStatus: "SUBMITTED", actorUserId: user.userId, actorRole: "CUSTOMER", createdAt: nowIso },
       ]);
+      persist();
 
       return okResponse(201, ticket, correlationId);
     },
@@ -169,6 +181,7 @@ export function createSupportService(store = createSupportStore()) {
       }
       if (staff) {
         recordAudit(user.staffId, "VIEW_TICKET", ticket.id);
+        persist();
       }
       const payload = {
         ticket,
@@ -214,6 +227,7 @@ export function createSupportService(store = createSupportStore()) {
       ticket.status = staff ? "WAITING_FOR_USER" : "IN_PROGRESS";
       ticket.updatedAt = nowIso;
       if (staff) recordAudit(user.staffId, "HUMAN_REPLY", ticket.id);
+      persist();
 
       return okResponse(201, message, correlationId);
     },
@@ -244,6 +258,7 @@ export function createSupportService(store = createSupportStore()) {
       ticket.status = "REOPENED";
       ticket.reopenCount += 1;
       ticket.updatedAt = nowIso;
+      persist();
       return okResponse(200, ticket, correlationId);
     },
 
@@ -272,6 +287,7 @@ export function createSupportService(store = createSupportStore()) {
       ticket.priority = "URGENT";
       ticket.updatedAt = nowIso;
       if (staff) recordAudit(user.staffId, "ESCALATE_TICKET", ticket.id);
+      persist();
       return okResponse(200, ticket, correlationId);
     },
 
@@ -305,6 +321,7 @@ export function createSupportService(store = createSupportStore()) {
       }
       ticket.updatedAt = nowIso;
       recordAudit(user.staffId, "STATUS_CHANGE", ticket.id, { toStatus });
+      persist();
       return okResponse(200, ticket, correlationId);
     },
 
@@ -327,6 +344,7 @@ export function createSupportService(store = createSupportStore()) {
       };
       store.internalNotesByTicket.get(ticket.id).push(note);
       recordAudit(user.staffId, "ADD_INTERNAL_NOTE", ticket.id);
+      persist();
       return okResponse(201, note, correlationId);
     },
   };

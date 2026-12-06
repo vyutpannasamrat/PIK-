@@ -40,10 +40,16 @@ import com.pik.feature.connection.ConnectionPortalScreen
 import com.pik.feature.discovery.DiscoverScreen
 import com.pik.feature.expenses.DuoWalletScreen
 import com.pik.feature.feed.HomeFeedScreen
+import com.pik.feature.gifts.GiftsScreen
+import com.pik.feature.intelligence.RelationshipInsightsScreen
+import com.pik.feature.matching.MatchingScreen
 import com.pik.feature.onboarding.OnboardingScreen
+import com.pik.feature.profile.ProfileEditorScreen
 import com.pik.feature.profile.YouDashboardScreen
 import com.pik.feature.recommendations.ExploreScreen
 import com.pik.feature.safety.ConsentCentreScreen
+import com.pik.feature.settings.SettingsScreen
+import com.pik.feature.social.CommunitiesScreen
 import com.pik.feature.support.HelpSupportScreen
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -141,8 +147,38 @@ private fun PikMainShell(
                     onOpenDuoWallet = { mainViewModel.openYouSubScreen(YouSubScreen.DUO_WALLET) },
                     onOpenConsentCentre = { mainViewModel.openYouSubScreen(YouSubScreen.CONSENT_CENTRE) },
                     onOpenHelpSupport = { mainViewModel.openYouSubScreen(YouSubScreen.HELP_SUPPORT) },
+                    onOpenProfileEditor = { mainViewModel.openYouSubScreen(YouSubScreen.PROFILE_EDITOR) },
+                    onOpenMatchingRequests = { mainViewModel.openYouSubScreen(YouSubScreen.MATCHING_REQUESTS) },
+                    onOpenCommunities = { mainViewModel.openYouSubScreen(YouSubScreen.COMMUNITIES) },
+                    onOpenGifts = { mainViewModel.openYouSubScreen(YouSubScreen.GIFTS) },
+                    onOpenRelationshipInsights = { mainViewModel.openYouSubScreen(YouSubScreen.RELATIONSHIP_INSIGHTS) },
+                    onOpenSettings = { mainViewModel.openYouSubScreen(YouSubScreen.SETTINGS) },
                     modifier = modifier,
                 )
+                YouSubScreen.RELATIONSHIP_INSIGHTS -> SubScreenWrapper(
+                    onBack = { mainViewModel.openYouSubScreen(YouSubScreen.ROOT) },
+                    modifier = modifier,
+                ) { RelationshipInsightsScreen() }
+                YouSubScreen.PROFILE_EDITOR -> SubScreenWrapper(
+                    onBack = { mainViewModel.openYouSubScreen(YouSubScreen.ROOT) },
+                    modifier = modifier,
+                ) { ProfileEditorScreen() }
+                YouSubScreen.MATCHING_REQUESTS -> SubScreenWrapper(
+                    onBack = { mainViewModel.openYouSubScreen(YouSubScreen.ROOT) },
+                    modifier = modifier,
+                ) { MatchingScreen() }
+                YouSubScreen.COMMUNITIES -> SubScreenWrapper(
+                    onBack = { mainViewModel.openYouSubScreen(YouSubScreen.ROOT) },
+                    modifier = modifier,
+                ) { CommunitiesScreen() }
+                YouSubScreen.GIFTS -> SubScreenWrapper(
+                    onBack = { mainViewModel.openYouSubScreen(YouSubScreen.ROOT) },
+                    modifier = modifier,
+                ) { GiftsScreen() }
+                YouSubScreen.SETTINGS -> SubScreenWrapper(
+                    onBack = { mainViewModel.openYouSubScreen(YouSubScreen.ROOT) },
+                    modifier = modifier,
+                ) { SettingsScreen() }
                 YouSubScreen.CONNECTION_PORTAL -> SubScreenWrapper(
                     onBack = { mainViewModel.openYouSubScreen(YouSubScreen.ROOT) },
                     modifier = modifier,

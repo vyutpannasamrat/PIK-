@@ -20,6 +20,12 @@ fun YouDashboardScreen(
     onOpenDuoWallet: () -> Unit = {},
     onOpenConsentCentre: () -> Unit = {},
     onOpenHelpSupport: () -> Unit = {},
+    onOpenProfileEditor: () -> Unit = {},
+    onOpenMatchingRequests: () -> Unit = {},
+    onOpenCommunities: () -> Unit = {},
+    onOpenGifts: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
+    onOpenRelationshipInsights: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -28,6 +34,27 @@ fun YouDashboardScreen(
     ) {
         item {
             Text("You · Identity & Control", style = MaterialTheme.typography.headlineSmall)
+        }
+        item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Profile & 3 Connection Modes", style = MaterialTheme.typography.titleMedium)
+                    Text("Edit profile, photos, Friends/Dating/Casual modes, and adaptive questionnaire", style = MaterialTheme.typography.bodySmall)
+                    Button(onClick = onOpenProfileEditor) { Text("Edit Profile & Modes") }
+                }
+            }
+        }
+        item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Connections, Communities & Gifts", style = MaterialTheme.typography.titleMedium)
+                    Button(onClick = onOpenMatchingRequests) { Text("Connection Requests & Matches") }
+                    Button(onClick = onOpenCommunities) { Text("Communities & Groups") }
+                    Button(onClick = onOpenGifts) { Text("Gifts & Celebrations") }
+                    Button(onClick = onOpenRelationshipInsights) { Text("Relationship Analytics (Non-AI)") }
+                    Button(onClick = onOpenSettings) { Text("Settings, Accessibility & Export") }
+                }
+            }
         }
         item {
             Card(modifier = Modifier.fillMaxWidth()) {

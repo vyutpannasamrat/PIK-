@@ -5,12 +5,16 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import kotlinx.serialization.json.Json
 import okhttp3.CertificatePinner
 import okhttp3.ConnectionSpec
 import okhttp3.Interceptor
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.TlsVersion
 import okhttp3.logging.HttpLoggingInterceptor
+import retrofit2.Retrofit
+import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
@@ -26,15 +30,41 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideOkHttpClient(): OkHttpClient = buildOkHttpClient(
+    fun provideJson(): Json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+
+    @Provides
+    @Singleton
+    fun provideAuthTokenProvider(impl: InMemoryAuthTokenProvider): AuthTokenProvider = impl
+
+    @Provides
+    @Singleton
+    fun provideOkHttpClient(tokenProvider: AuthTokenProvider): OkHttpClient = buildOkHttpClient(
         isDebug = false,
         pinConfigs = emptyList(),
+        tokenProvider = tokenProvider,
         logger = { /* No-op in release builds (SEC-09) */ },
     )
+
+    @Provides
+    @Singleton
+    fun provideRetrofit(okHttpClient: OkHttpClient, json: Json): Retrofit = Retrofit.Builder()
+        .baseUrl("https://api.pik.internal/")
+        .client(okHttpClient)
+        .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+        .build()
+
+    @Provides
+    @Singleton
+    fun providePikApiService(retrofit: Retrofit): PikApiService =
+        retrofit.create(PikApiService::class.java)
 
     fun buildOkHttpClient(
         isDebug: Boolean,
         pinConfigs: List<CertificatePinConfig>,
+        tokenProvider: AuthTokenProvider = AuthTokenProvider { null },
         logger: (String) -> Unit,
     ): OkHttpClient {
         val tlsSpec = ConnectionSpec.Builder(ConnectionSpec.MODERN_TLS)
@@ -51,6 +81,7 @@ object NetworkModule {
         val builder = OkHttpClient.Builder()
             .connectionSpecs(listOf(tlsSpec))
             .addInterceptor(correlationInterceptor)
+            .addInterceptor(AuthInterceptor(tokenProvider))
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
             .writeTimeout(20, TimeUnit.SECONDS)
