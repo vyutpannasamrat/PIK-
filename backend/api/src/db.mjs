@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createPostgresAdapter, CURRENT_RECORD_SCHEMA_VERSION, validateDomainRecord } from "./pg_adapter.mjs";
+import { createRelationalPgRepositories } from "./pg_repositories.mjs";
 
 function serializeMapOfArrays(map) {
   return Array.from(map.entries());
@@ -39,6 +40,7 @@ export function createPersistenceRepository({
     ? createPostgresAdapter({ sqlClient, supabaseUrl, supabaseServiceKey, rpcTransactionFn, fetchImpl })
     : null;
 
+  const relationalRepos = sqlClient && pgAdapter ? createRelationalPgRepositories(sqlClient, pgAdapter.withTransaction) : null;
   const mode = pgAdapter ? pgAdapter.mode : "local_durable_file_dev_only";
   const storeFile = path.join(dataDir, "pik_store.json");
   const hydratedDomains = new Map();
@@ -78,17 +80,23 @@ export function createPersistenceRepository({
       hydratedDomains.set(row.domain, row.payload);
       versionByDomain.set(row.domain, Number(row.version ?? 1));
     }
+    if (relationalRepos) {
+      await relationalRepos.hydrateRelationalDomains();
+    }
     hydrated = true;
-    return { mode, hydrated: true, domains: [...hydratedDomains.keys()] };
+    return { mode, hydrated: true, relational: Boolean(relationalRepos), domains: [...hydratedDomains.keys()] };
   }
 
-  function persistDomain(domainKey, data) {
+  function persistDomain(domainKey, data, relationalSaveFn = null) {
     validateDomainRecord(domainKey, "snapshot", data, CURRENT_RECORD_SCHEMA_VERSION);
     if (pgAdapter) {
       const prev = writeQueueByDomain.get(domainKey) ?? Promise.resolve();
       const writePromise = prev
         .catch(() => {})
         .then(async () => {
+          if (relationalSaveFn) {
+            await relationalSaveFn();
+          }
           const expectedVersion = versionByDomain.get(domainKey) ?? null;
           const res = await pgAdapter.upsertDomainRecord(
             domainKey,
@@ -140,6 +148,7 @@ export function createPersistenceRepository({
     isSupabaseConfigured: Boolean(supabaseUrl && supabaseServiceKey),
     hasDatabaseUrl: Boolean(databaseUrl),
     pgAdapter,
+    relationalRepos,
     hydrate,
     flushPendingWrites,
     isHydrated: () => hydrated,
@@ -205,14 +214,18 @@ export function createPersistenceRepository({
       };
     },
     saveSupportSnapshot(store) {
-      return persistDomain("support", {
-        tickets: Array.from(store.tickets.entries()),
-        messagesByTicket: serializeMapOfArrays(store.messagesByTicket),
-        internalNotesByTicket: serializeMapOfArrays(store.internalNotesByTicket),
-        historyByTicket: serializeMapOfArrays(store.historyByTicket),
-        auditEvents: store.auditEvents,
-        ticketSeq: store.ticketSeq,
-      });
+      return persistDomain(
+        "support",
+        {
+          tickets: Array.from(store.tickets.entries()),
+          messagesByTicket: serializeMapOfArrays(store.messagesByTicket),
+          internalNotesByTicket: serializeMapOfArrays(store.internalNotesByTicket),
+          historyByTicket: serializeMapOfArrays(store.historyByTicket),
+          auditEvents: store.auditEvents,
+          ticketSeq: store.ticketSeq,
+        },
+        relationalRepos ? () => relationalRepos.saveSupportRelational(store) : null,
+      );
     },
 
     loadAuthSnapshot() {
@@ -231,17 +244,21 @@ export function createPersistenceRepository({
       };
     },
     saveAuthSnapshot(store) {
-      return persistDomain("auth", {
-        usersById: Array.from(store.usersById.entries()),
-        userIdByEmail: Array.from(store.userIdByEmail.entries()),
-        sessionsById: Array.from(store.sessionsById.entries()),
-        sessionIdByRefreshHash: Array.from(store.sessionIdByRefreshHash.entries()),
-        consentsByUserId: Array.from(store.consentsByUserId.entries()),
-        verificationsByUserId: Array.from(store.verificationsByUserId.entries()),
-        onboardingByUserId: Array.from(store.onboardingByUserId.entries()),
-        recoveryTokensByHash: Array.from(store.recoveryTokensByHash.entries()),
-        auditEvents: store.auditEvents,
-      });
+      return persistDomain(
+        "auth",
+        {
+          usersById: Array.from(store.usersById.entries()),
+          userIdByEmail: Array.from(store.userIdByEmail.entries()),
+          sessionsById: Array.from(store.sessionsById.entries()),
+          sessionIdByRefreshHash: Array.from(store.sessionIdByRefreshHash.entries()),
+          consentsByUserId: Array.from(store.consentsByUserId.entries()),
+          verificationsByUserId: Array.from(store.verificationsByUserId.entries()),
+          onboardingByUserId: Array.from(store.onboardingByUserId.entries()),
+          recoveryTokensByHash: Array.from(store.recoveryTokensByHash.entries()),
+          auditEvents: store.auditEvents,
+        },
+        relationalRepos ? () => relationalRepos.saveAuthRelational(store) : null,
+      );
     },
 
     loadProfileSnapshot() {
@@ -255,12 +272,16 @@ export function createPersistenceRepository({
       };
     },
     saveProfileSnapshot(store) {
-      return persistDomain("profile", {
-        profilesByUserId: Array.from(store.profilesByUserId.entries()),
-        blocksByUserId: Array.from(store.blocksByUserId.entries()),
-        reports: store.reports,
-        questionnaireByUserId: Array.from(store.questionnaireByUserId.entries()),
-      });
+      return persistDomain(
+        "profile",
+        {
+          profilesByUserId: Array.from(store.profilesByUserId.entries()),
+          blocksByUserId: Array.from(store.blocksByUserId.entries()),
+          reports: store.reports,
+          questionnaireByUserId: Array.from(store.questionnaireByUserId.entries()),
+        },
+        relationalRepos ? () => relationalRepos.saveProfileRelational(store) : null,
+      );
     },
 
     loadMatchingSnapshot() {
@@ -291,12 +312,16 @@ export function createPersistenceRepository({
       };
     },
     saveChatSnapshot(store) {
-      return persistDomain("chat", {
-        messages: store.messages,
-        seqByConv: Array.from(store.seqByConv.entries()),
-        firstContactsBySender: Array.from(store.firstContactsBySender.entries()),
-        conversationsById: Array.from(store.conversationsById.entries()),
-      });
+      return persistDomain(
+        "chat",
+        {
+          messages: store.messages,
+          seqByConv: Array.from(store.seqByConv.entries()),
+          firstContactsBySender: Array.from(store.firstContactsBySender.entries()),
+          conversationsById: Array.from(store.conversationsById.entries()),
+        },
+        relationalRepos ? () => relationalRepos.saveChatRelational(store) : null,
+      );
     },
 
     loadSafetySnapshot() {
@@ -311,13 +336,17 @@ export function createPersistenceRepository({
       };
     },
     saveSafetySnapshot(store) {
-      return persistDomain("safety", {
-        blocksByUserId: Array.from(store.blocksByUserId.entries()),
-        casesById: Array.from(store.casesById.entries()),
-        appealsByCaseId: Array.from(store.appealsByCaseId.entries()),
-        checkInsById: Array.from((store.checkInsById ?? new Map()).entries()),
-        auditLogs: store.auditLogs,
-      });
+      return persistDomain(
+        "safety",
+        {
+          blocksByUserId: Array.from(store.blocksByUserId.entries()),
+          casesById: Array.from(store.casesById.entries()),
+          appealsByCaseId: Array.from(store.appealsByCaseId.entries()),
+          checkInsById: Array.from((store.checkInsById ?? new Map()).entries()),
+          auditLogs: store.auditLogs,
+        },
+        relationalRepos ? () => relationalRepos.saveSafetyRelational(store) : null,
+      );
     },
 
     loadSocialSnapshot() {
@@ -333,14 +362,18 @@ export function createPersistenceRepository({
       };
     },
     saveSocialSnapshot(store) {
-      return persistDomain("social", {
-        postsById: Array.from(store.postsById.entries()),
-        commentsByPostId: Array.from(store.commentsByPostId.entries()),
-        storiesById: Array.from(store.storiesById.entries()),
-        groupsById: Array.from(store.groupsById.entries()),
-        groupPostsByGroupId: Array.from(store.groupPostsByGroupId.entries()),
-        reports: store.reports,
-      });
+      return persistDomain(
+        "social",
+        {
+          postsById: Array.from(store.postsById.entries()),
+          commentsByPostId: Array.from(store.commentsByPostId.entries()),
+          storiesById: Array.from(store.storiesById.entries()),
+          groupsById: Array.from(store.groupsById.entries()),
+          groupPostsByGroupId: Array.from(store.groupPostsByGroupId.entries()),
+          reports: store.reports,
+        },
+        relationalRepos ? () => relationalRepos.saveSocialRelational(store) : null,
+      );
     },
 
     loadExperienceSnapshot() {
@@ -370,11 +403,15 @@ export function createPersistenceRepository({
       };
     },
     saveFinanceSnapshot(store) {
-      return persistDomain("finance", {
-        expensesById: Array.from(store.expensesById.entries()),
-        expenseIdByIdemKey: Array.from(store.expenseIdByIdemKey.entries()),
-        auditRecords: store.auditRecords,
-      });
+      return persistDomain(
+        "finance",
+        {
+          expensesById: Array.from(store.expensesById.entries()),
+          expenseIdByIdemKey: Array.from(store.expenseIdByIdemKey.entries()),
+          auditRecords: store.auditRecords,
+        },
+        relationalRepos ? () => relationalRepos.saveFinanceRelational(store) : null,
+      );
     },
 
     loadFeaturesSnapshot() {
