@@ -273,6 +273,8 @@ export function createPikHttpServer({
     ["GET /api/v1/chat/conversations", guardWithActiveSession(chatRelay.handleListConversations)],
     ["GET /api/v1/chat/messages", guardWithActiveSession(chatRelay.handleGetMessages)],
     ["POST /api/v1/chat/messages/status", guardWithActiveSession(chatRelay.handleUpdateDeliveryState)],
+    ["POST /api/v1/chat/messages/edit", guardWithActiveSession(chatRelay.handleEditMessage)],
+    ["POST /api/v1/chat/messages/react", guardWithActiveSession(chatRelay.handleReactToMessage)],
     ["POST /api/v1/chat/messages/delete", guardWithActiveSession(chatRelay.handleDeleteMessage)],
     ["POST /api/v1/safety/block", guardWithActiveSession(safety.handleBlockUser)],
     ["POST /api/v1/safety/unblock", guardWithActiveSession(safety.handleUnblockUser)],

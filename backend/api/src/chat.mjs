@@ -40,6 +40,7 @@ export function createChatRelay(
       plaintextBody,
       mediaRef = null,
       recipientUserId = null,
+      replyToMessageId = null,
     } = req.body ?? {};
 
     if (plaintextBody !== undefined) {
@@ -110,12 +111,15 @@ export function createChatRelay(
       conversationId,
       senderId: user.userId,
       recipientUserId,
+      replyToMessageId,
       clientIdempotencyKey,
       sequenceNumber: nextSeq,
       ciphertextB64,
       mediaRef,
+      reactions: {},
       deliveryState: "SENT",
       deletedForAll: false,
+      editedAt: null,
       createdAt: nowIso,
     };
     store.messages.push(saved);
@@ -180,6 +184,45 @@ export function createChatRelay(
     msg.deletedForAll = true;
     msg.ciphertextB64 = "";
     msg.mediaRef = null;
+    persist();
+    return okResponse(200, msg, correlationId);
+  };
+
+  handleSendMessage.handleEditMessage = (req, { correlationId, user }) => {
+    const { messageId, ciphertextB64, plaintextBody } = req.body ?? {};
+    if (plaintextBody !== undefined) {
+      return errorResponse(400, "PLAINTEXT_FORBIDDEN", "Edited messages must be E2EE ciphertext.", correlationId);
+    }
+    if (!messageId || !ciphertextB64) {
+      return errorResponse(400, "VALIDATION_ERROR", "messageId and ciphertextB64 required.", correlationId);
+    }
+    const msg = store.messages.find((m) => m.id === messageId);
+    if (!msg) return errorResponse(404, "MESSAGE_NOT_FOUND", "Message not found.", correlationId);
+    if (msg.senderId !== user.userId) {
+      return errorResponse(403, "FORBIDDEN", "Only the sender can edit this message.", correlationId);
+    }
+    if (msg.deletedForAll) {
+      return errorResponse(400, "MESSAGE_DELETED", "Cannot edit a deleted message.", correlationId);
+    }
+    msg.ciphertextB64 = ciphertextB64;
+    msg.editedAt = new Date(req.nowMs ?? Date.now()).toISOString();
+    persist();
+    return okResponse(200, msg, correlationId);
+  };
+
+  const PRIMARY_REACTIONS = new Set(["HAPPY", "SAD", "ROSE", "ANGRY"]);
+  handleSendMessage.handleReactToMessage = (req, { correlationId, user }) => {
+    const { messageId, reaction } = req.body ?? {};
+    if (!PRIMARY_REACTIONS.has(reaction)) {
+      return errorResponse(400, "INVALID_REACTION", "Reaction must be HAPPY, SAD, ROSE, or ANGRY.", correlationId);
+    }
+    const msg = store.messages.find((m) => m.id === messageId);
+    if (!msg) return errorResponse(404, "MESSAGE_NOT_FOUND", "Message not found.", correlationId);
+    const conv = store.conversationsById.get(msg.conversationId);
+    if (!conv || !conv.members.includes(user.userId)) {
+      return errorResponse(403, "FORBIDDEN", "Not a member of this conversation.", correlationId);
+    }
+    msg.reactions = { ...(msg.reactions ?? {}), [user.userId]: reaction };
     persist();
     return okResponse(200, msg, correlationId);
   };
