@@ -409,6 +409,8 @@ export function createPikHttpServer({
     ["POST /api/v1/support/tickets/escalate", withZeroTrustGuard(support.handleEscalateTicket, { rateLimiter, jwtSecret })],
     ["POST /api/v1/admin/support/notes", withZeroTrustGuard(support.handleStaffAddInternalNote, { rateLimiter, jwtSecret })],
     ["PATCH /api/v1/admin/support/status", withZeroTrustGuard(support.handleStaffUpdateStatus, { rateLimiter, jwtSecret })],
+    ["POST /api/v1/beta/feedback", guardWithActiveSession(support.handleSubmitBetaFeedback)],
+    ["GET /api/v1/admin/beta/feedback", withZeroTrustGuard(support.handleListBetaFeedback, { rateLimiter, jwtSecret })],
     ["POST /api/v1/eligibility/evaluate", withZeroTrustGuard(handleEvaluateEligibility, { rateLimiter, jwtSecret })],
     ["POST /api/v1/experiences", withZeroTrustGuard(handleCreateExperienceSession, { rateLimiter, jwtSecret })],
   ]);

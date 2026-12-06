@@ -77,12 +77,15 @@ export function createSupportStore(initial = {}) {
     historyByTicket: toMap(initial.historyByTicket),
     auditEvents: Array.isArray(initial.auditEvents) ? [...initial.auditEvents] : [],
     articles: Array.isArray(initial.articles) && initial.articles.length > 0 ? [...initial.articles] : [...DEFAULT_ARTICLES],
+    betaFeedback: Array.isArray(initial.betaFeedback) ? [...initial.betaFeedback] : [],
     ticketSeq: typeof initial.ticketSeq === "number" ? initial.ticketSeq : 1000,
   };
 }
 
 function isStaffUser(user) {
-  return Boolean(user?.staffId && VALID_STAFF_ROLES.has(user?.staffRole));
+  const sid = user?.staffId ?? user?.claims?.staffId;
+  const srole = user?.staffRole ?? user?.claims?.staffRole;
+  return Boolean(sid && VALID_STAFF_ROLES.has(srole));
 }
 
 export function createSupportService(store = createSupportStore(), { onPersist } = {}) {
@@ -346,6 +349,49 @@ export function createSupportService(store = createSupportStore(), { onPersist }
       recordAudit(user.staffId, "ADD_INTERNAL_NOTE", ticket.id);
       persist();
       return okResponse(201, note, correlationId);
+    },
+
+    handleSubmitBetaFeedback(req, { correlationId, user }) {
+      const {
+        betaConsentGranted,
+        severity = "MEDIUM",
+        category = "BUG",
+        affectedFeature = "GENERAL",
+        appVersion = "0.1.0-alpha",
+        androidApiLevel = null,
+        summary,
+      } = req.body ?? {};
+      if (betaConsentGranted !== true) {
+        return errorResponse(403, "BETA_CONSENT_REQUIRED", "Informed beta-testing consent is required.", correlationId);
+      }
+      const VALID_SEVERITIES = new Set(["CRITICAL", "HIGH", "MEDIUM", "LOW"]);
+      const VALID_CATEGORIES = new Set(["CRASH", "BUG", "UI", "PERFORMANCE", "WORKFLOW", "MISSING_FEATURE", "RECOMMENDATION", "MESSAGING", "NOTIFICATION", "SAFETY", "PRIVACY", "SUGGESTION"]);
+      if (!VALID_SEVERITIES.has(severity) || !VALID_CATEGORIES.has(category) || !String(summary ?? "").trim()) {
+        return errorResponse(400, "VALIDATION_ERROR", "Valid severity, category, and non-empty summary required.", correlationId);
+      }
+      if (!Array.isArray(store.betaFeedback)) store.betaFeedback = [];
+      const item = {
+        id: randomUUID(),
+        reporterUserId: user.userId,
+        severity,
+        category,
+        affectedFeature: String(affectedFeature).trim(),
+        appVersion: String(appVersion).trim(),
+        androidApiLevel,
+        summary: String(summary).trim(),
+        status: "TRIAGE_OPEN",
+        createdAt: new Date(req.nowMs ?? Date.now()).toISOString(),
+      };
+      store.betaFeedback.push(item);
+      persist();
+      return okResponse(201, item, correlationId);
+    },
+
+    handleListBetaFeedback(_req, { correlationId, user }) {
+      if (!isStaffUser(user)) {
+        return errorResponse(403, "STAFF_ROLE_REQUIRED", "Staff role required to review closed-beta feedback.", correlationId);
+      }
+      return okResponse(200, { feedback: store.betaFeedback ?? [] }, correlationId);
     },
   };
 }

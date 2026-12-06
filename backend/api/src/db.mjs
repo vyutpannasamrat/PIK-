@@ -210,6 +210,7 @@ export function createPersistenceRepository({
         internalNotesByTicket: deserializeMapOfArrays(s.internalNotesByTicket),
         historyByTicket: deserializeMapOfArrays(s.historyByTicket),
         auditEvents: s.auditEvents ?? [],
+        betaFeedback: s.betaFeedback ?? [],
         ticketSeq: s.ticketSeq ?? 1000,
       };
     },
@@ -222,6 +223,7 @@ export function createPersistenceRepository({
           internalNotesByTicket: serializeMapOfArrays(store.internalNotesByTicket),
           historyByTicket: serializeMapOfArrays(store.historyByTicket),
           auditEvents: store.auditEvents,
+          betaFeedback: store.betaFeedback ?? [],
           ticketSeq: store.ticketSeq,
         },
         relationalRepos ? () => relationalRepos.saveSupportRelational(store) : null,
