@@ -125,7 +125,7 @@ test("connection rank transition requires mutual confirmation and pauses discove
   assert.equal(mutual.body.data.externalDiscoveryPaused, true);
 });
 
-test("DSAR deletion uses Tombstone for shared memories and pseudonymises active financial ledgers", () => {
+test("DSAR deletion uses Tombstone for shared memories and pseudonymises active financial ledgers", async () => {
   const socialStore = {
     postsById: new Map([["p1", { id: "p1", authorId: "u1", body: "Memory", tombstoned: false }]]),
   };
@@ -143,11 +143,13 @@ test("DSAR deletion uses Tombstone for shared memories and pseudonymises active 
   };
   const dsar = createDsarService(createDsarStore(), { socialStore, financeStore });
   const guarded = withZeroTrustGuard(dsar.handleDeleteAccountDsar);
-  const res = guarded({ authUser: { userId: "u1" } });
+  const res = await guarded({ authUser: { userId: "u1" } });
   assert.equal(res.status, 200);
   assert.equal(res.body.data.sharedMemoryTombstoneLabel, "Deleted Account");
   assert.equal(res.body.data.financialLedgerAction, "PSEUDONYMISE_IMMUTABLE_LEDGER");
-  assert.equal(res.body.data.pulseUserFeaturesPurged, true);
+  assert.equal(res.body.data.sessionsRevoked, false);
+  assert.equal(res.body.data.privateProfileAndAnswersPurged, false);
+  assert.equal(res.body.data.pulseUserFeaturesPurged, false);
   assert.equal(res.body.data.financialLedgerPseudonymisedWithPerEntryId, true);
   assert.equal(socialStore.postsById.get("p1").authorId, "Deleted Account");
 });

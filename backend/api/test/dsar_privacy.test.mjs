@@ -148,20 +148,30 @@ test("real DSAR access, export, correction, processing restriction, consent with
   }
 });
 
-test("DSAR deletion enforces idempotency keys and never reports COMPLETED on partial processor failure", async () => {
+test("DSAR deletion awaits async external processors, preserves PENDING_RETRY on partial failure, and retries idempotently", async () => {
   const { createDsarService, createDsarStore } = await import("../src/dsar.mjs");
   let failPush = true;
+  let retryCalls = 0;
+  let persistedCount = 0;
   const dsarStore = createDsarStore();
   const dsar = createDsarService(dsarStore, {
+    onPersistDsar: async () => {
+      await new Promise((r) => setTimeout(r, 5));
+      persistedCount += 1;
+    },
     externalProcessors: [
       {
         name: "fcm_push",
-        deleteUser: () => (failPush ? { ok: false, error: "FCM_TIMEOUT" } : { ok: true }),
+        deleteUser: async () => {
+          retryCalls += 1;
+          await new Promise((r) => setTimeout(r, 5));
+          return failPush ? { ok: false, error: "FCM_TIMEOUT" } : { ok: true };
+        },
       },
     ],
   });
 
-  const first = dsar.handleDeleteAccountDsar(
+  const first = await dsar.handleDeleteAccountDsar(
     { body: { idempotencyKey: "dsar-idem-1" } },
     { correlationId: "c1", user: { userId: "u-partial" } },
   );
@@ -169,9 +179,10 @@ test("DSAR deletion enforces idempotency keys and never reports COMPLETED on par
   assert.equal(first.body.data.status, "PENDING_RETRY");
   assert.equal(first.body.data.partialFailures.length, 1);
   assert.equal(first.body.data.partialFailures[0].processor, "fcm_push");
+  assert.equal(persistedCount, 1);
 
   // Idempotent replay with same key returns same requestId without creating duplicate record
-  const replay = dsar.handleDeleteAccountDsar(
+  const replay = await dsar.handleDeleteAccountDsar(
     { body: { idempotencyKey: "dsar-idem-1" } },
     { correlationId: "c2", user: { userId: "u-partial" } },
   );
@@ -182,11 +193,21 @@ test("DSAR deletion enforces idempotency keys and never reports COMPLETED on par
 
   // Retry succeeds once external processor recovers
   failPush = false;
-  const retry = dsar.handleRetryDsarRequest(
-    { body: { requestId: first.body.data.requestId } },
+  const retry = await dsar.handleRetryDsarRequest(
+    { body: { requestId: first.body.data.requestId, idempotencyKey: "retry-1" } },
     { correlationId: "c3", user: { userId: "u-partial" } },
   );
   assert.equal(retry.status, 200);
   assert.equal(retry.body.data.status, "COMPLETED");
   assert.equal(retry.body.data.partialFailures.length, 0);
+  assert.equal(persistedCount, 2);
+
+  // Idempotent retry replay does not re-invoke external processor
+  const retryReplay = await dsar.handleRetryDsarRequest(
+    { body: { requestId: first.body.data.requestId, idempotencyKey: "retry-1" } },
+    { correlationId: "c4", user: { userId: "u-partial" } },
+  );
+  assert.equal(retryReplay.status, 200);
+  assert.equal(retryReplay.body.data.idempotentReplay, true);
+  assert.equal(retryCalls, 2);
 });

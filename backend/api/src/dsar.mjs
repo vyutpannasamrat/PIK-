@@ -33,13 +33,13 @@ export function createDsarService(
     onPersistAll,
   } = {},
 ) {
-  function persist() {
-    onPersistDsar?.(store);
-    onPersistAll?.();
+  async function persist() {
+    await onPersistDsar?.(store);
+    await onPersistAll?.();
   }
 
   return {
-    handleDeleteAccountDsar(req, { correlationId, user }) {
+    async handleDeleteAccountDsar(req, { correlationId, user }) {
       const nowMs = req.nowMs ?? Date.now();
       const nowIso = new Date(nowMs).toISOString();
       const userId = user.userId;
@@ -58,13 +58,17 @@ export function createDsarService(
               requestId: existing.id,
               status: existing.status,
               idempotentReplay: true,
-              sessionsRevoked: true,
-              privateProfileAndAnswersPurged: true,
-              pulseUserFeaturesPurged: true,
-              sharedMemoryTombstoneLabel: "Deleted Account",
-              financialLedgerAction: existing.financialLedgerPseudonymisedWithPerEntryId
-                ? "PSEUDONYMISE_IMMUTABLE_LEDGER"
-                : "ERASE_NO_ACTIVE_RECORDS",
+              connectedStores: existing.connectedStores ?? [],
+              unconnectedStores: existing.unconnectedStores ?? [],
+              sessionsRevoked: Boolean(existing.connectedStores?.includes("authStore")),
+              privateProfileAndAnswersPurged: Boolean(existing.connectedStores?.includes("profileStore")),
+              pulseUserFeaturesPurged: Boolean(existing.connectedStores?.includes("featuresStore")),
+              sharedMemoryTombstoneLabel: existing.connectedStores?.includes("socialStore") ? "Deleted Account" : null,
+              financialLedgerAction: !existing.connectedStores?.includes("financeStore")
+                ? "NOT_CONNECTED"
+                : existing.financialLedgerPseudonymisedWithPerEntryId
+                  ? "PSEUDONYMISE_IMMUTABLE_LEDGER"
+                  : "ERASE_NO_ACTIVE_RECORDS",
               financialLedgerPseudonymisedWithPerEntryId: existing.financialLedgerPseudonymisedWithPerEntryId,
               stepsCompleted: existing.stepsCompleted,
               partialFailures: existing.partialFailures,
@@ -76,6 +80,21 @@ export function createDsarService(
 
       const stepsCompleted = [];
       const partialFailures = [];
+      const connectedStores = [];
+      const unconnectedStores = [];
+      const storeRegistry = [
+        ["authStore", authStore],
+        ["profileStore", profileStore],
+        ["platformStore", platformStore],
+        ["mediaStore", mediaStore],
+        ["featuresStore", featuresStore],
+        ["socialStore", socialStore],
+        ["financeStore", financeStore],
+      ];
+      for (const [name, ref] of storeRegistry) {
+        if (ref) connectedStores.push(name);
+        else unconnectedStores.push(name);
+      }
 
       // 1. Revoke all sessions & mark user deleted in authStore
       if (authStore) {
@@ -153,12 +172,12 @@ export function createDsarService(
         );
       }
 
-      // 8. External processors (e.g. push/verification/analytics sinks) - partial failure triggers PENDING_RETRY
+      // 8. External processors (e.g. push/verification/analytics sinks) - await each and record only after completion
       for (const proc of externalProcessors) {
         try {
-          const result = proc.deleteUser(userId);
-          if (result && result.ok === false) {
-            partialFailures.push({ processor: proc.name, error: result.error ?? "PROCESSOR_FAILED" });
+          const result = await proc.deleteUser(userId);
+          if (result && (result.ok === false || result.status === "PENDING" || result.status === "PENDING_RETRY")) {
+            partialFailures.push({ processor: proc.name, error: result.error ?? "PROCESSOR_INCOMPLETE" });
           } else {
             stepsCompleted.push(`EXTERNAL_${proc.name.toUpperCase()}_PURGED`);
           }
@@ -174,14 +193,17 @@ export function createDsarService(
         type: "DELETION",
         idempotencyKey,
         status,
+        connectedStores,
+        unconnectedStores,
         stepsCompleted,
         partialFailures,
+        retryIdempotencyKeys: [],
         financialLedgerPseudonymisedWithPerEntryId,
         createdAt: nowIso,
         completedAt: status === "COMPLETED" ? nowIso : null,
       };
       store.requestsById.set(executionRecord.id, executionRecord);
-      persist();
+      await persist();
 
       return okResponse(
         status === "COMPLETED" ? 200 : 207,
@@ -189,13 +211,17 @@ export function createDsarService(
           userId,
           requestId: executionRecord.id,
           status: executionRecord.status,
-          sessionsRevoked: true,
-          privateProfileAndAnswersPurged: true,
-          pulseUserFeaturesPurged: true,
-          sharedMemoryTombstoneLabel: "Deleted Account",
-          financialLedgerAction: financialLedgerPseudonymisedWithPerEntryId
-            ? "PSEUDONYMISE_IMMUTABLE_LEDGER"
-            : "ERASE_NO_ACTIVE_RECORDS",
+          connectedStores,
+          unconnectedStores,
+          sessionsRevoked: Boolean(authStore),
+          privateProfileAndAnswersPurged: Boolean(profileStore),
+          pulseUserFeaturesPurged: Boolean(featuresStore),
+          sharedMemoryTombstoneLabel: socialStore ? "Deleted Account" : null,
+          financialLedgerAction: !financeStore
+            ? "NOT_CONNECTED"
+            : financialLedgerPseudonymisedWithPerEntryId
+              ? "PSEUDONYMISE_IMMUTABLE_LEDGER"
+              : "ERASE_NO_ACTIVE_RECORDS",
           financialLedgerPseudonymisedWithPerEntryId,
           stepsCompleted,
           partialFailures,
@@ -204,37 +230,48 @@ export function createDsarService(
       );
     },
 
-    handleRetryDsarRequest(req, { correlationId, user }) {
+    async handleRetryDsarRequest(req, { correlationId, user }) {
       const requestId = req.body?.requestId;
+      const retryIdemKey = req.body?.idempotencyKey ?? req.headers?.["idempotency-key"] ?? null;
       const record = store.requestsById.get(requestId);
       if (!record || record.userId !== user.userId) {
         return errorResponse(404, "DSAR_REQUEST_NOT_FOUND", "DSAR request not found.", correlationId);
       }
+      if (retryIdemKey && record.retryIdempotencyKeys?.includes(retryIdemKey)) {
+        return okResponse(record.status === "COMPLETED" ? 200 : 207, { ...record, idempotentReplay: true }, correlationId);
+      }
       if (record.status === "COMPLETED") {
-        return okResponse(200, record, correlationId);
+        return okResponse(200, { ...record, idempotentReplay: true }, correlationId);
       }
       const remainingFailures = [];
       for (const failure of record.partialFailures ?? []) {
+        const completedStep = `EXTERNAL_${failure.processor.toUpperCase()}_PURGED`;
+        if (record.stepsCompleted.includes(completedStep)) {
+          continue;
+        }
         const proc = externalProcessors.find((p) => p.name === failure.processor);
         if (!proc) {
           remainingFailures.push(failure);
           continue;
         }
         try {
-          const result = proc.deleteUser(record.userId);
-          if (result && result.ok === false) {
-            remainingFailures.push({ processor: proc.name, error: result.error ?? "PROCESSOR_FAILED" });
+          const result = await proc.deleteUser(record.userId);
+          if (result && (result.ok === false || result.status === "PENDING" || result.status === "PENDING_RETRY")) {
+            remainingFailures.push({ processor: proc.name, error: result.error ?? "PROCESSOR_INCOMPLETE" });
           } else {
-            record.stepsCompleted.push(`EXTERNAL_${proc.name.toUpperCase()}_PURGED`);
+            record.stepsCompleted.push(completedStep);
           }
         } catch (err) {
           remainingFailures.push({ processor: proc.name, error: err?.message ?? String(err) });
         }
       }
+      if (retryIdemKey) {
+        record.retryIdempotencyKeys = [...(record.retryIdempotencyKeys ?? []), retryIdemKey];
+      }
       record.partialFailures = remainingFailures;
       record.status = remainingFailures.length === 0 ? "COMPLETED" : "PENDING_RETRY";
       record.completedAt = record.status === "COMPLETED" ? new Date(req.nowMs ?? Date.now()).toISOString() : null;
-      persist();
+      await persist();
       return okResponse(record.status === "COMPLETED" ? 200 : 207, record, correlationId);
     },
 

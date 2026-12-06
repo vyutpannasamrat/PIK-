@@ -161,16 +161,68 @@ export function createPikHttpServer({
     financeStore,
     featuresStore,
     onPersistDsar: (store) => repository.saveDsarSnapshot?.(store),
-    onPersistAll: () => {
-      repository.saveAuthSnapshot?.(authStore);
-      repository.saveProfileSnapshot?.(profileStore);
-      repository.savePlatformSnapshot?.(platformStore);
-      repository.saveMediaSnapshot?.(mediaStore);
-      repository.saveSocialSnapshot?.(socialStore);
-      repository.saveFinanceSnapshot?.(financeStore);
-      repository.saveFeaturesSnapshot?.(featuresStore);
+    onPersistAll: async () => {
+      const saves = [
+        repository.saveAuthSnapshot?.(authStore),
+        repository.saveProfileSnapshot?.(profileStore),
+        repository.savePlatformSnapshot?.(platformStore),
+        repository.saveMediaSnapshot?.(mediaStore),
+        repository.saveSocialSnapshot?.(socialStore),
+        repository.saveFinanceSnapshot?.(financeStore),
+        repository.saveFeaturesSnapshot?.(featuresStore),
+      ].filter(Boolean);
+      await Promise.all(saves);
     },
   });
+
+  function mergeStoreSnapshot(target, snapshot) {
+    if (!snapshot || !target) return;
+    for (const [k, v] of Object.entries(snapshot)) {
+      if (v instanceof Map && target[k] instanceof Map) {
+        target[k].clear();
+        for (const [mk, mv] of v.entries()) target[k].set(mk, mv);
+      } else if (target[k] instanceof Set && (v instanceof Set || Array.isArray(v))) {
+        target[k].clear();
+        for (const item of v) target[k].add(item);
+      } else if (Array.isArray(v) && Array.isArray(target[k])) {
+        target[k].length = 0;
+        target[k].push(...v);
+      } else if (v !== undefined) {
+        target[k] = v;
+      }
+    }
+  }
+
+  function hydrateStoresFromRepository() {
+    mergeStoreSnapshot(safetyStore, repository.loadSafetySnapshot?.());
+    mergeStoreSnapshot(chatStore, repository.loadChatSnapshot?.());
+    mergeStoreSnapshot(socialStore, repository.loadSocialSnapshot?.());
+    mergeStoreSnapshot(experienceStore, repository.loadExperienceSnapshot?.());
+    mergeStoreSnapshot(financeStore, repository.loadFinanceSnapshot?.());
+    mergeStoreSnapshot(featuresStore, repository.loadFeaturesSnapshot?.());
+    mergeStoreSnapshot(mediaStore, repository.loadMediaSnapshot?.());
+    mergeStoreSnapshot(platformStore, repository.loadPlatformSnapshot?.());
+    mergeStoreSnapshot(supportStore, repository.loadSupportSnapshot?.());
+    mergeStoreSnapshot(adminStore, repository.loadAdminSnapshot?.());
+    mergeStoreSnapshot(authStore, repository.loadAuthSnapshot?.());
+    mergeStoreSnapshot(profileStore, repository.loadProfileSnapshot?.());
+    mergeStoreSnapshot(matchingStore, repository.loadMatchingSnapshot?.());
+    mergeStoreSnapshot(dsarStore, repository.loadDsarSnapshot?.());
+  }
+
+  let hydrationError = null;
+  const hydrationPromise = repository.hydrate
+    ? repository.hydrate().then(
+        (res) => {
+          hydrateStoresFromRepository();
+          return res;
+        },
+        (err) => {
+          hydrationError = err;
+          throw err;
+        },
+      )
+    : Promise.resolve({ hydrated: true });
 
   function guardWithActiveSession(handler) {
     return withZeroTrustGuard(
@@ -335,11 +387,39 @@ export function createPikHttpServer({
     }
 
     if (req.method === "GET" && url.pathname === "/api/v1/health") {
+      try {
+        await hydrationPromise;
+      } catch {
+        // Report degraded health below
+      }
       const dbHealth = await repository.checkHealthStatus();
-      const httpStatus = dbHealth.connected === false ? 503 : 200;
+      const ready = !hydrationError && dbHealth.connected !== false;
+      const httpStatus = ready ? 200 : 503;
       return sendJson(
         res,
-        okResponse(httpStatus, { status: dbHealth.status, service: "pik-api", version: "v1", env: envConfig.appEnv, ...dbHealth }, correlationId),
+        okResponse(
+          httpStatus,
+          {
+            status: ready ? dbHealth.status : "degraded",
+            service: "pik-api",
+            version: "v1",
+            env: envConfig.appEnv,
+            hydrated: !hydrationError && (repository.isHydrated?.() ?? true),
+            ...(hydrationError ? { hydrationError: hydrationError.message } : {}),
+            ...dbHealth,
+          },
+          correlationId,
+        ),
+        corsOrigin,
+      );
+    }
+
+    try {
+      await hydrationPromise;
+    } catch (err) {
+      return sendJson(
+        res,
+        errorResponse(503, "SERVICE_NOT_HYDRATED", `Startup hydration failed: ${err?.message ?? "DB_UNAVAILABLE"}`, correlationId),
         corsOrigin,
       );
     }
@@ -380,10 +460,25 @@ export function createPikHttpServer({
     };
 
     const t0 = performance.now();
-    const result = handler(handlerReq);
-    metrics.recordRequest(performance.now() - t0, result.status);
-    return sendJson(res, result, corsOrigin);
+    try {
+      const result = await handler(handlerReq);
+      await repository.flushPendingWrites?.();
+      metrics.recordRequest(performance.now() - t0, result.status);
+      return sendJson(res, result, corsOrigin);
+    } catch (err) {
+      const isConflict = err?.code === "VERSION_CONFLICT";
+      const isSchema = err?.code === "INVALID_DOMAIN_RECORD_SCHEMA";
+      const status = isConflict ? 409 : isSchema ? 400 : 503;
+      const code = err?.code || (isConflict ? "VERSION_CONFLICT" : "PERSISTENCE_FAILED");
+      metrics.recordRequest(performance.now() - t0, status);
+      return sendJson(
+        res,
+        errorResponse(status, code, err?.message ?? "Persistence write failed.", correlationId),
+        corsOrigin,
+      );
+    }
   });
+  server.ready = () => hydrationPromise;
   server.adminOps = adminOps;
   return server;
 }
@@ -391,7 +486,15 @@ export function createPikHttpServer({
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const port = Number(process.env.PORT ?? 8080);
   const server = createPikHttpServer();
-  server.listen(port, () => {
-    console.log(`Pik API v1 listening on port ${port}`);
-  });
+  server
+    .ready()
+    .then(() => {
+      server.listen(port, () => {
+        console.log(`Pik API v1 listening on port ${port}`);
+      });
+    })
+    .catch((err) => {
+      console.error("Failed startup hydration:", err);
+      process.exit(1);
+    });
 }

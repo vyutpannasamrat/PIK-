@@ -19,9 +19,11 @@ function signUserJwt(sub, secret) {
 test("admin console, least-privilege RBAC, moderation case + evidence + chained audit, and persistent support ops", async () => {
   const dataDir = mkdtempSync(join(tmpdir(), "pik-admin-ops-"));
   const jwtSecret = "pik-admin-ops-secret-32bytes-key";
+  let server1;
+  let server2;
   try {
     const repo1 = createPersistenceRepository({ env: {}, dataDir });
-    const server1 = createPikHttpServer({ jwtSecret, repository: repo1 });
+    server1 = createPikHttpServer({ jwtSecret, repository: repo1 });
     server1.adminOps.provisionStaff({ staffId: "st-sup-1", email: "support@pik.internal", displayName: "Sana Support", role: "SUPPORT_AGENT", password: "StaffPassword123!" });
     server1.adminOps.provisionStaff({ staffId: "st-mod-1", email: "mod@pik.internal", displayName: "Mira Mod", role: "MODERATOR", password: "StaffPassword123!" });
     server1.adminOps.provisionStaff({ staffId: "st-smod-1", email: "seniormod@pik.internal", displayName: "Kabir Senior", role: "SENIOR_MODERATOR", password: "StaffPassword123!" });
@@ -129,7 +131,7 @@ test("admin console, least-privilege RBAC, moderation case + evidence + chained 
 
     // 8. Verify support ticket survives restart
     const repo2 = createPersistenceRepository({ env: {}, dataDir });
-    const server2 = createPikHttpServer({ jwtSecret, repository: repo2 });
+    server2 = createPikHttpServer({ jwtSecret, repository: repo2 });
     await new Promise((resolve) => server2.listen(0, "127.0.0.1", resolve));
     const secTok2 = await (async () =>
       (await (await fetch(`http://127.0.0.1:${server2.address().port}/api/v1/admin/auth/login`, {
@@ -142,6 +144,10 @@ test("admin console, least-privilege RBAC, moderation case + evidence + chained 
     server2.closeAllConnections?.();
     await new Promise((resolve) => server2.close(resolve));
   } finally {
+    server1?.closeAllConnections?.();
+    server1?.close?.();
+    server2?.closeAllConnections?.();
+    server2?.close?.();
     rmSync(dataDir, { recursive: true, force: true });
   }
 });

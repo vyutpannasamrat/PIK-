@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { createPostgresAdapter } from "./pg_adapter.mjs";
+import { createPostgresAdapter, CURRENT_RECORD_SCHEMA_VERSION, validateDomainRecord } from "./pg_adapter.mjs";
 
 function serializeMapOfArrays(map) {
   return Array.from(map.entries());
@@ -14,13 +14,14 @@ function deserializeMapOfArrays(entries = []) {
  * Authoritative Persistence Repository:
  * - Uses PostgreSQL / Supabase (`createPostgresAdapter`) when `sqlClient` or `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` are configured.
  * - Fails closed in production (`PIK_ENV=production` or `NODE_ENV=production`) if no PostgreSQL/Supabase DB is configured.
- * - Allows `local_durable_file` ONLY in non-production dev/test environments.
+ * - Allows `local_durable_file_dev_only` ONLY in non-production dev/test environments.
  */
 export function createPersistenceRepository({
   env = process.env,
   sqlClient = null,
   supabaseUrl = env.SUPABASE_URL,
   supabaseServiceKey = env.SUPABASE_SERVICE_ROLE_KEY,
+  rpcTransactionFn = null,
   databaseUrl = env.DATABASE_URL,
   dataDir = env.PIK_DATA_DIR ?? path.resolve(process.cwd(), ".pik-data"),
   fetchImpl = fetch,
@@ -35,11 +36,16 @@ export function createPersistenceRepository({
   }
 
   const pgAdapter = hasPostgres
-    ? createPostgresAdapter({ sqlClient, supabaseUrl, supabaseServiceKey, fetchImpl })
+    ? createPostgresAdapter({ sqlClient, supabaseUrl, supabaseServiceKey, rpcTransactionFn, fetchImpl })
     : null;
 
   const mode = pgAdapter ? pgAdapter.mode : "local_durable_file_dev_only";
   const storeFile = path.join(dataDir, "pik_store.json");
+  const hydratedDomains = new Map();
+  const versionByDomain = new Map();
+  const pendingWrites = new Set();
+  const writeQueueByDomain = new Map();
+  let hydrated = !pgAdapter;
 
   function readLocalSnapshot() {
     if (!fs.existsSync(storeFile)) return null;
@@ -57,12 +63,53 @@ export function createPersistenceRepository({
     fs.renameSync(tmpFile, storeFile);
   }
 
+  async function hydrate() {
+    if (!pgAdapter) {
+      hydrated = true;
+      return { mode, hydrated: true, domains: [] };
+    }
+    await pgAdapter.verifySchema();
+    const rows = await pgAdapter.loadAllDomainRecords();
+    hydratedDomains.clear();
+    versionByDomain.clear();
+    for (const row of rows) {
+      if (row.record_key !== "snapshot") continue;
+      validateDomainRecord(row.domain, row.record_key, row.payload, row.schema_version ?? CURRENT_RECORD_SCHEMA_VERSION);
+      hydratedDomains.set(row.domain, row.payload);
+      versionByDomain.set(row.domain, Number(row.version ?? 1));
+    }
+    hydrated = true;
+    return { mode, hydrated: true, domains: [...hydratedDomains.keys()] };
+  }
+
   function persistDomain(domainKey, data) {
+    validateDomainRecord(domainKey, "snapshot", data, CURRENT_RECORD_SCHEMA_VERSION);
     if (pgAdapter) {
-      // Persist asynchronously to PostgreSQL/Supabase without silent no-op
-      return pgAdapter.upsertDomainRecord(domainKey, "snapshot", data).catch((err) => {
-        console.error(`[pik-db] Failed persisting ${domainKey} to ${mode}:`, err?.message);
-      });
+      const prev = writeQueueByDomain.get(domainKey) ?? Promise.resolve();
+      const writePromise = prev
+        .catch(() => {})
+        .then(async () => {
+          const expectedVersion = versionByDomain.get(domainKey) ?? null;
+          const res = await pgAdapter.upsertDomainRecord(
+            domainKey,
+            "snapshot",
+            data,
+            expectedVersion,
+            CURRENT_RECORD_SCHEMA_VERSION,
+          );
+          if (res?.version !== undefined) {
+            versionByDomain.set(domainKey, Number(res.version));
+          }
+          hydratedDomains.set(domainKey, data);
+          return res;
+        });
+      writeQueueByDomain.set(domainKey, writePromise.catch(() => {}));
+      pendingWrites.add(writePromise);
+      writePromise.then(
+        () => pendingWrites.delete(writePromise),
+        () => pendingWrites.delete(writePromise),
+      );
+      return writePromise;
     }
     const existing = readLocalSnapshot() ?? {};
     writeLocalSnapshot({
@@ -73,8 +120,16 @@ export function createPersistenceRepository({
     return Promise.resolve({ local: true });
   }
 
+  async function flushPendingWrites() {
+    if (pendingWrites.size === 0) return;
+    const batch = [...pendingWrites];
+    await Promise.all(batch);
+  }
+
   function loadDomain(domainKey) {
-    if (pgAdapter) return null; // Sync startup uses hydrateAsync() or pgAdapter.loadDomainRecords(domainKey)
+    if (pgAdapter) {
+      return hydratedDomains.get(domainKey) ?? null;
+    }
     const snap = readLocalSnapshot();
     return snap?.[domainKey] ?? null;
   }
@@ -85,12 +140,24 @@ export function createPersistenceRepository({
     isSupabaseConfigured: Boolean(supabaseUrl && supabaseServiceKey),
     hasDatabaseUrl: Boolean(databaseUrl),
     pgAdapter,
+    hydrate,
+    flushPendingWrites,
+    isHydrated: () => hydrated,
+    getDomainVersion: (domainKey) => versionByDomain.get(domainKey) ?? null,
 
     async withTransaction(fn) {
       if (pgAdapter) {
         return pgAdapter.withTransaction(fn);
       }
-      return fn(null);
+      const before = readLocalSnapshot();
+      try {
+        return await fn(null);
+      } catch (err) {
+        if (before !== null) {
+          writeLocalSnapshot(before);
+        }
+        throw err;
+      }
     },
 
     async checkHealthStatus() {
@@ -102,6 +169,7 @@ export function createPersistenceRepository({
           connected: dbCheck.connected,
           persistenceMode: mode,
           databaseBackend: dbCheck.backend,
+          supportsTransactions: Boolean(dbCheck.supportsTransactions),
           redisConfigured,
           ...(dbCheck.error ? { error: dbCheck.error } : {}),
         };

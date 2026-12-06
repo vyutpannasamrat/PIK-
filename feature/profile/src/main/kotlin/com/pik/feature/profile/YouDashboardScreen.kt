@@ -24,6 +24,12 @@ fun YouDashboardScreen(
     onOpenMatchingRequests: () -> Unit = {},
     onOpenCommunities: () -> Unit = {},
     onOpenGifts: () -> Unit = {},
+    onOpenPromises: () -> Unit = {},
+    onOpenSelfCare: () -> Unit = {},
+    onOpenAchievements: () -> Unit = {},
+    onOpenVerification: () -> Unit = {},
+    onOpenStories: () -> Unit = {},
+    onOpenCalls: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onOpenRelationshipInsights: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -51,6 +57,11 @@ fun YouDashboardScreen(
                     Button(onClick = onOpenMatchingRequests) { Text("Connection Requests & Matches") }
                     Button(onClick = onOpenCommunities) { Text("Communities & Groups") }
                     Button(onClick = onOpenGifts) { Text("Gifts & Celebrations") }
+                    Button(onClick = onOpenPromises) { Text("Promise Garden") }
+                    Button(onClick = onOpenSelfCare) { Text("Solo Mode · Self-Care") }
+                    Button(onClick = onOpenAchievements) { Text("Milestones & Achievements") }
+                    Button(onClick = onOpenStories) { Text("24-Hour Stories") }
+                    Button(onClick = onOpenCalls) { Text("Audio & Video Calls") }
                     Button(onClick = onOpenRelationshipInsights) { Text("Relationship Analytics (Non-AI)") }
                     Button(onClick = onOpenSettings) { Text("Settings, Accessibility & Export") }
                 }
@@ -58,9 +69,10 @@ fun YouDashboardScreen(
         }
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Verification Status (Strictly Separate)", style = MaterialTheme.typography.titleMedium)
                     Text("Age 18+: Pending · Identity: Optional · Photo: Optional", style = MaterialTheme.typography.bodySmall)
+                    Button(onClick = onOpenVerification) { Text("Manage Verification") }
                 }
             }
         }

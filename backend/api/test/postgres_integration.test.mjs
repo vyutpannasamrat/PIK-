@@ -3,8 +3,83 @@ import http from "node:http";
 import path from "node:path";
 import test from "node:test";
 import { createPersistenceRepository } from "../src/db.mjs";
-import { createPostgresAdapter } from "../src/pg_adapter.mjs";
 import { createPikHttpServer } from "../src/server.mjs";
+
+function createInMemorySqlStore() {
+  const records = new Map();
+  const executedSql = [];
+  let failNextWrite = false;
+
+  const client = {
+    executedSql,
+    records,
+    setFailNextWrite(flag) {
+      failNextWrite = flag;
+    },
+    async query(sql, params = []) {
+      const verb = sql.trim().split(/\s+/)[0];
+      executedSql.push(verb);
+      if (sql.includes("SELECT 1")) return { rows: [{ "?column?": 1 }] };
+      if (sql.includes("LIMIT 0")) return { rows: [] };
+      if (sql.startsWith("SELECT domain, record_key, schema_version, payload, version FROM pik_domain_records")) {
+        return {
+          rows: [...records.values()].map((r) => ({
+            domain: r.domain,
+            record_key: r.record_key,
+            schema_version: r.schema_version,
+            payload: JSON.parse(r.payloadJson),
+            version: r.version,
+          })),
+        };
+      }
+      if (sql.startsWith("SELECT record_key, schema_version, payload, version FROM pik_domain_records")) {
+        const domain = params[0];
+        return {
+          rows: [...records.values()]
+            .filter((r) => r.domain === domain)
+            .map((r) => ({
+              record_key: r.record_key,
+              schema_version: r.schema_version,
+              payload: JSON.parse(r.payloadJson),
+              version: r.version,
+            })),
+        };
+      }
+      if (sql.startsWith("INSERT INTO pik_domain_records")) {
+        if (failNextWrite) {
+          failNextWrite = false;
+          throw new Error("DB_WRITE_IO_ERROR");
+        }
+        const key = `${params[0]}:${params[1]}`;
+        if (records.has(key)) return { rows: [] };
+        const row = {
+          domain: params[0],
+          record_key: params[1],
+          schema_version: params[2],
+          payloadJson: params[3],
+          version: 1,
+        };
+        records.set(key, row);
+        return { rows: [{ version: 1, schema_version: row.schema_version }] };
+      }
+      if (sql.startsWith("UPDATE pik_domain_records")) {
+        if (failNextWrite) {
+          failNextWrite = false;
+          throw new Error("DB_WRITE_IO_ERROR");
+        }
+        const key = `${params[0]}:${params[1]}`;
+        const current = records.get(key);
+        if (!current || current.version !== Number(params[4])) return { rows: [] };
+        current.payloadJson = params[2];
+        current.schema_version = params[3];
+        current.version += 1;
+        return { rows: [{ version: current.version, schema_version: current.schema_version }] };
+      }
+      return { rows: [] };
+    },
+  };
+  return client;
+}
 
 test("production mode fails closed when no PostgreSQL/Supabase credentials are provided", () => {
   assert.throws(
@@ -13,42 +88,31 @@ test("production mode fails closed when no PostgreSQL/Supabase credentials are p
   );
 });
 
-test("PostgreSQL SQL adapter executes BEGIN/COMMIT/ROLLBACK transactions, optimistic concurrency, and migrations", async () => {
-  const executedSql = [];
-  const rows = new Map();
-  let version = 1;
-
-  const mockPgClient = {
-    async query(sql, params = []) {
-      executedSql.push(sql.trim().split(/\s+/)[0]);
-      if (sql.includes("SELECT 1")) return { rows: [{ "?column?": 1 }] };
-      if (sql.startsWith("INSERT INTO pik_domain_records")) {
-        rows.set(`${params[0]}:${params[1]}`, { payload: params[2], version });
-        return { rows: [{ version }] };
-      }
-      if (sql.startsWith("UPDATE pik_domain_records")) {
-        const current = rows.get(`${params[0]}:${params[1]}`);
-        if (!current || current.version !== params[3]) return { rows: [] };
-        version += 1;
-        rows.set(`${params[0]}:${params[1]}`, { payload: params[2], version });
-        return { rows: [{ version }] };
-      }
-      return { rows: [] };
-    },
-  };
-
-  const repo = createPersistenceRepository({ env: { PIK_ENV: "production" }, sqlClient: mockPgClient });
+test("PostgreSQL SQL adapter executes BEGIN/COMMIT/ROLLBACK, schema validation, optimistic concurrency, and migrations", async () => {
+  const sqlClient = createInMemorySqlStore();
+  const repo = createPersistenceRepository({ env: { PIK_ENV: "production" }, sqlClient });
   assert.equal(repo.mode, "postgresql_sql");
 
   const health = await repo.checkHealthStatus();
   assert.equal(health.connected, true);
   assert.equal(health.databaseBackend, "postgresql_sql");
+  assert.equal(health.supportsTransactions, true);
+
+  // Schema validation rejects invalid domain or array payload
+  await assert.rejects(
+    () => repo.pgAdapter.upsertDomainRecord("INVALID-DOMAIN!", "k1", { ok: true }),
+    /INVALID_DOMAIN_RECORD_SCHEMA/,
+  );
+  await assert.rejects(
+    () => repo.pgAdapter.upsertDomainRecord("finance", "k1", ["not-an-object"]),
+    /INVALID_DOMAIN_RECORD_SCHEMA/,
+  );
 
   // Transaction commit
   await repo.withTransaction(async () => {
     await repo.pgAdapter.upsertDomainRecord("finance", "k1", { total: "100.00" });
   });
-  assert.ok(executedSql.includes("BEGIN") && executedSql.includes("COMMIT"));
+  assert.ok(sqlClient.executedSql.includes("BEGIN") && sqlClient.executedSql.includes("COMMIT"));
 
   // Transaction rollback on error
   await assert.rejects(
@@ -58,9 +122,9 @@ test("PostgreSQL SQL adapter executes BEGIN/COMMIT/ROLLBACK transactions, optimi
       }),
     /tx_abort/,
   );
-  assert.ok(executedSql.includes("ROLLBACK"));
+  assert.ok(sqlClient.executedSql.includes("ROLLBACK"));
 
-  // Optimistic concurrency conflict
+  // Concurrent mutation safety: stale version rejected with VERSION_CONFLICT
   await assert.rejects(
     () => repo.pgAdapter.upsertDomainRecord("finance", "k1", { total: "200.00" }, 999),
     /VERSION_CONFLICT/,
@@ -76,16 +140,99 @@ test("PostgreSQL SQL adapter executes BEGIN/COMMIT/ROLLBACK transactions, optimi
   assert.equal(rolledBack, "0010_runtime_domain_tables_rollback.sql");
 });
 
-test("Supabase PostgREST adapter persists over HTTP and health check reports 503 when DB unreachable", async () => {
-  const receivedPosts = [];
+test("PostgreSQL startup hydration survives server restarts and propagates write failures / version conflicts to HTTP", async () => {
+  const sqlClient = createInMemorySqlStore();
+  const jwtSecret = "pik-pg-hydration-secret-32bytes-key";
+  let server1;
+  let server2;
+  try {
+    // Server 1: write auth + support ticket
+    const repo1 = createPersistenceRepository({ env: { PIK_ENV: "production" }, sqlClient });
+    server1 = createPikHttpServer({ jwtSecret, repository: repo1, allowVerificationWebhook: true });
+  await server1.ready();
+  await new Promise((resolve) => server1.listen(0, "127.0.0.1", resolve));
+  const base1 = `http://127.0.0.1:${server1.address().port}`;
+
+  const reg = await (await fetch(`${base1}/api/v1/auth/register`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      email: "pg.persist@example.com",
+      password: "Password123!",
+      displayName: "PGUser",
+      dateOfBirth: "1996-05-05",
+    }),
+  })).json();
+  assert.ok(reg.data.accessToken);
+  const tok1 = reg.data.accessToken;
+
+  const ticket1 = await fetch(`${base1}/api/v1/support/tickets`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${tok1}` },
+    body: JSON.stringify({ categorySlug: "bugs-feature-issues", subject: "Hydration check", description: "Must survive restart" }),
+  });
+  assert.equal(ticket1.status, 201);
+
+  // Failed DB write must propagate as 503 PERSISTENCE_FAILED (never silent 201)
+  sqlClient.setFailNextWrite(true);
+  const failedWrite = await fetch(`${base1}/api/v1/support/tickets`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${tok1}` },
+    body: JSON.stringify({ categorySlug: "bugs-feature-issues", subject: "Should fail", description: "IO error" }),
+  });
+  assert.equal(failedWrite.status, 503);
+
+  server1.closeAllConnections?.();
+  await new Promise((resolve) => server1.close(resolve));
+
+  // Server 2: cold start against same SQL backing store -> must hydrate auth & support tickets!
+  const repo2 = createPersistenceRepository({ env: { PIK_ENV: "production" }, sqlClient });
+  server2 = createPikHttpServer({ jwtSecret, repository: repo2, allowVerificationWebhook: true });
+  await server2.ready();
+  await new Promise((resolve) => server2.listen(0, "127.0.0.1", resolve));
+  const base2 = `http://127.0.0.1:${server2.address().port}`;
+
+  const ticketsAfterRestart = await (await fetch(`${base2}/api/v1/support/tickets`, {
+    headers: { Authorization: `Bearer ${tok1}` },
+  })).json();
+  assert.equal(ticketsAfterRestart.data.tickets.length, 1);
+  assert.equal(ticketsAfterRestart.data.tickets[0].subject, "Hydration check");
+
+  // External concurrent modification bumps version in DB -> Server 2 detects VERSION_CONFLICT -> HTTP 409
+  const supportKey = "support:snapshot";
+  sqlClient.records.get(supportKey).version += 5;
+  const conflictRes = await fetch(`${base2}/api/v1/support/tickets`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${tok1}` },
+    body: JSON.stringify({ categorySlug: "bugs-feature-issues", subject: "Concurrent", description: "Conflict" }),
+  });
+  assert.equal(conflictRes.status, 409);
+
+  server2.closeAllConnections?.();
+  await new Promise((resolve) => server2.close(resolve));
+  } finally {
+    server1?.closeAllConnections?.();
+    server1?.close?.();
+    server2?.closeAllConnections?.();
+    server2?.close?.();
+  }
+});
+
+test("Supabase PostgREST adapter refuses fake transactions, persists over HTTP, and health check reports 503 when DB unreachable", async () => {
+  const rows = [];
   const fakeSupabase = http.createServer((req, res) => {
     const chunks = [];
     req.on("data", (c) => chunks.push(c));
     req.on("end", () => {
       if (req.method === "POST") {
-        receivedPosts.push(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+        const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+        rows.push(body);
         res.writeHead(201, { "Content-Type": "application/json" });
-        return res.end("[]");
+        return res.end(JSON.stringify([{ version: 1, schema_version: 1 }]));
+      }
+      if (req.method === "PATCH") {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        return res.end(JSON.stringify([{ version: 2, schema_version: 1 }]));
       }
       res.writeHead(200, { "Content-Type": "application/json" });
       return res.end("[]");
@@ -98,7 +245,15 @@ test("Supabase PostgREST adapter persists over HTTP and health check reports 503
     const repo = createPersistenceRepository({
       env: { PIK_ENV: "production", SUPABASE_URL: supabaseUrl, SUPABASE_SERVICE_ROLE_KEY: "service-role-test" },
     });
+
+    // Must NOT claim PostgREST is transactional without an explicit DB RPC
+    await assert.rejects(
+      () => repo.withTransaction(async () => {}),
+      /TRANSACTION_NOT_SUPPORTED_ON_POSTGREST/,
+    );
+
     const server = createPikHttpServer({ jwtSecret: "secret-32-bytes-minimum-test-key", repository: repo });
+    await server.ready();
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
     const apiBase = `http://127.0.0.1:${server.address().port}`;
 
@@ -114,8 +269,8 @@ test("Supabase PostgREST adapter persists over HTTP and health check reports 503
       auditEvents: [],
       ticketSeq: 1001,
     });
-    assert.equal(receivedPosts.length, 1);
-    assert.equal(receivedPosts[0].domain, "support");
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].domain, "support");
 
     // Shut down fakeSupabase -> /api/v1/health MUST report 503 connected: false
     fakeSupabase.closeAllConnections?.();
@@ -133,3 +288,23 @@ test("Supabase PostgREST adapter persists over HTTP and health check reports 503
     } catch {}
   }
 });
+
+test(
+  "Live PostgreSQL disposable database integration test (runs when DATABASE_URL is configured)",
+  { skip: !process.env.DATABASE_URL ? "DATABASE_URL not configured on this host (live Postgres unavailable)" : false },
+  async () => {
+    const pgMod = await import("pg");
+    const Pool = pgMod.default?.Pool ?? pgMod.Pool;
+    const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+    try {
+      const repo = createPersistenceRepository({ env: { PIK_ENV: "production", DATABASE_URL: process.env.DATABASE_URL }, sqlClient: pool });
+      const migrationsDir = path.resolve(process.cwd(), "backend/supabase/migrations");
+      await repo.pgAdapter.applyMigrations(migrationsDir);
+      await repo.hydrate();
+      const health = await repo.checkHealthStatus();
+      assert.equal(health.connected, true);
+    } finally {
+      await pool.end();
+    }
+  },
+);

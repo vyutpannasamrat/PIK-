@@ -34,7 +34,9 @@ import com.pik.core.designsystem.PikTheme
 import com.pik.core.navigation.PikRoute
 import com.pik.core.navigation.PikTopLevelTab
 import com.pik.core.security.SecureScreenFlag
+import com.pik.feature.achievements.AchievementsScreen
 import com.pik.feature.authentication.AuthScreen
+import com.pik.feature.calls.CallsScreen
 import com.pik.feature.chat.ChatThreadScreen
 import com.pik.feature.chat.InboxScreen
 import com.pik.feature.connection.ConnectionPortalScreen
@@ -47,11 +49,15 @@ import com.pik.feature.matching.MatchingScreen
 import com.pik.feature.onboarding.OnboardingScreen
 import com.pik.feature.profile.ProfileEditorScreen
 import com.pik.feature.profile.YouDashboardScreen
+import com.pik.feature.promises.PromisesScreen
 import com.pik.feature.recommendations.ExploreScreen
 import com.pik.feature.safety.ConsentCentreScreen
+import com.pik.feature.selfcare.SelfCareScreen
 import com.pik.feature.settings.SettingsScreen
 import com.pik.feature.social.CommunitiesScreen
+import com.pik.feature.stories.StoriesScreen
 import com.pik.feature.support.HelpSupportScreen
+import com.pik.feature.verification.VerificationScreen
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -158,10 +164,40 @@ private fun PikMainShell(
                     onOpenMatchingRequests = { mainViewModel.openYouSubScreen(YouSubScreen.MATCHING_REQUESTS) },
                     onOpenCommunities = { mainViewModel.openYouSubScreen(YouSubScreen.COMMUNITIES) },
                     onOpenGifts = { mainViewModel.openYouSubScreen(YouSubScreen.GIFTS) },
+                    onOpenPromises = { mainViewModel.openYouSubScreen(YouSubScreen.PROMISES) },
+                    onOpenSelfCare = { mainViewModel.openYouSubScreen(YouSubScreen.SELFCARE) },
+                    onOpenAchievements = { mainViewModel.openYouSubScreen(YouSubScreen.ACHIEVEMENTS) },
+                    onOpenVerification = { mainViewModel.openYouSubScreen(YouSubScreen.VERIFICATION) },
+                    onOpenStories = { mainViewModel.openYouSubScreen(YouSubScreen.STORIES) },
+                    onOpenCalls = { mainViewModel.openYouSubScreen(YouSubScreen.CALLS) },
                     onOpenRelationshipInsights = { mainViewModel.openYouSubScreen(YouSubScreen.RELATIONSHIP_INSIGHTS) },
                     onOpenSettings = { mainViewModel.openYouSubScreen(YouSubScreen.SETTINGS) },
                     modifier = modifier,
                 )
+                YouSubScreen.VERIFICATION -> SubScreenWrapper(
+                    onBack = { mainViewModel.openYouSubScreen(YouSubScreen.ROOT) },
+                    modifier = modifier,
+                ) { VerificationScreen() }
+                YouSubScreen.PROMISES -> SubScreenWrapper(
+                    onBack = { mainViewModel.openYouSubScreen(YouSubScreen.ROOT) },
+                    modifier = modifier,
+                ) { PromisesScreen() }
+                YouSubScreen.SELFCARE -> SubScreenWrapper(
+                    onBack = { mainViewModel.openYouSubScreen(YouSubScreen.ROOT) },
+                    modifier = modifier,
+                ) { SelfCareScreen() }
+                YouSubScreen.ACHIEVEMENTS -> SubScreenWrapper(
+                    onBack = { mainViewModel.openYouSubScreen(YouSubScreen.ROOT) },
+                    modifier = modifier,
+                ) { AchievementsScreen() }
+                YouSubScreen.STORIES -> SubScreenWrapper(
+                    onBack = { mainViewModel.openYouSubScreen(YouSubScreen.ROOT) },
+                    modifier = modifier,
+                ) { StoriesScreen() }
+                YouSubScreen.CALLS -> SubScreenWrapper(
+                    onBack = { mainViewModel.openYouSubScreen(YouSubScreen.ROOT) },
+                    modifier = modifier,
+                ) { CallsScreen() }
                 YouSubScreen.RELATIONSHIP_INSIGHTS -> SubScreenWrapper(
                     onBack = { mainViewModel.openYouSubScreen(YouSubScreen.ROOT) },
                     modifier = modifier,
