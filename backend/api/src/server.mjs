@@ -10,6 +10,8 @@ import { handleMutualRankTransition } from "./connection.mjs";
 import { handleDsarAccountDeletion } from "./dsar.mjs";
 import { handleCreatePromise } from "./promises.mjs";
 import { createSupportService } from "./support.mjs";
+import { handleEvaluateEligibility } from "./eligibility.mjs";
+import { handleCreateExperienceSession } from "./experiences.mjs";
 
 const MAX_BODY_BYTES = 1_048_576; // 1 MiB
 
@@ -79,6 +81,8 @@ export function createPikHttpServer({
     ["POST /api/v1/support/tickets/escalate", withZeroTrustGuard(support.handleEscalateTicket, { rateLimiter, jwtSecret })],
     ["POST /api/v1/admin/support/notes", withZeroTrustGuard(support.handleStaffAddInternalNote, { rateLimiter, jwtSecret })],
     ["PATCH /api/v1/admin/support/status", withZeroTrustGuard(support.handleStaffUpdateStatus, { rateLimiter, jwtSecret })],
+    ["POST /api/v1/eligibility/evaluate", withZeroTrustGuard(handleEvaluateEligibility, { rateLimiter, jwtSecret })],
+    ["POST /api/v1/experiences", withZeroTrustGuard(handleCreateExperienceSession, { rateLimiter, jwtSecret })],
   ]);
 
   return http.createServer(async (req, res) => {

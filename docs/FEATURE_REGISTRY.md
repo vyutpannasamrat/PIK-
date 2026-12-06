@@ -33,6 +33,7 @@ Micro-Feature Details: See [MICRO_FEATURE_REGISTRY.md](MICRO_FEATURE_REGISTRY.md
 | **F-26** | FUTURE | Pik Safety Centre Expansion *(Post-Final)* | `NOT_STARTED` | **Deferred until core/final app is completed** (core 18+ gate, block/report, `Consent Centre` & `F-16` moderation remain in V1/P1). Unified scam/impersonation intelligence centre & appeals portal ([PIK_ECOSYSTEM_AND_GAP_AUDIT.md](PIK_ECOSYSTEM_AND_GAP_AUDIT.md)) |
 | **F-27** | FUTURE | Pik Business & Experience Partners *(Post-Final)* | `NOT_STARTED` | **Deferred until core/final app is completed.** KYB-verified local businesses, restaurants, activity/event partners, clear `Sponsored`/`Partner` disclosures, booking handoff ([PIK_ECOSYSTEM_AND_GAP_AUDIT.md](PIK_ECOSYSTEM_AND_GAP_AUDIT.md)) |
 | **F-28** | P1 | PIK Customer Support System (Human-Operated) | `IMPLEMENTED_UNVERIFIED` | Help Centre, FAQ search, 15 support categories, ticket lifecycle (`Submitted`→`Closed`/`Reopened`/`Escalated`), RBAC staff console, E2EE/secret isolation ([PIK_CUSTOMER_SUPPORT_ARCHITECTURE.md](PIK_CUSTOMER_SUPPORT_ARCHITECTURE.md)) |
+| **F-29** | P1 | Feature Eligibility, User Levels & Entitlements | `IMPLEMENTED_UNVERIFIED` | 5-dimension `FeatureEligibilityEvaluator` + `eligibility.mjs` + `0008` SQL (Age/Safety, Mode/Couple, Level, Tier, Consent/Test Override) ([PIK_FEATURE_ELIGIBILITY_AND_TESTING_ARCHITECTURE.md](PIK_FEATURE_ELIGIBILITY_AND_TESTING_ARCHITECTURE.md)) |
 
 ## Signature Differentiator Features (Tracked Under Core Modules)
 All 16 signature features are mandatory and tracked here (`NOT_STARTED`):
