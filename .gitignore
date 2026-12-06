@@ -4,6 +4,7 @@
 .kotlin/
 build/
 **/build/
+release-artifacts/
 local.properties
 .cxx/
 captures/
