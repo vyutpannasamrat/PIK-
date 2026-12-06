@@ -1,18 +1,20 @@
 package com.pik.core.security
 
+import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Per-attachment AES-256-GCM cipher with 96-bit nonce and AAD metadata binding
- * (attachmentId + conversationId). Never reuse a nonce with the same key.
+ * Per-attachment AES-256-GCM cipher with explicit SecureRandom 96-bit nonce and
+ * AAD metadata binding (attachmentId + conversationId) per REM-019 / NG-05.
  */
 object AttachmentAesGcmCipher {
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
     private const val NONCE_BYTES = 12
     private const val TAG_BITS = 128
+    private val secureRandom = SecureRandom()
 
     fun generateAttachmentKey(): SecretKey {
         val generator = KeyGenerator.getInstance("AES")
@@ -26,11 +28,10 @@ object AttachmentAesGcmCipher {
         attachmentId: String,
         conversationId: String,
     ): ByteArray {
+        val nonce = ByteArray(NONCE_BYTES).also { secureRandom.nextBytes(it) }
         val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, key)
+        cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(TAG_BITS, nonce))
         cipher.updateAAD("$attachmentId|$conversationId".toByteArray(Charsets.UTF_8))
-        val nonce = cipher.iv
-        require(nonce.size == NONCE_BYTES) { "Expected 96-bit GCM nonce" }
         return nonce + cipher.doFinal(plaintext)
     }
 

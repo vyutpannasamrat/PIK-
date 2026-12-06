@@ -73,7 +73,7 @@ fun ChatThreadScreen(
             items(thread.messages, key = { it.id }) { msg ->
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(msg.plaintextBody, style = MaterialTheme.typography.bodyLarge)
+                        Text(msg.decryptedBody, style = MaterialTheme.typography.bodyLarge)
                         Text(msg.deliveryState.name, style = MaterialTheme.typography.labelSmall)
                         AnimatedVisibility(visible = msg.reactions.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
                             Text("Reactions: ${msg.reactions.values.joinToString()}", style = MaterialTheme.typography.labelMedium)
@@ -108,7 +108,7 @@ fun ChatThreadScreen(
                         senderId = "me",
                         clientIdempotencyKey = UUID.randomUUID().toString(),
                         sequenceNumber = (thread.messages.maxOfOrNull { it.sequenceNumber } ?: 0L) + 1L,
-                        plaintextBody = thread.draftText.trim(),
+                        decryptedBody = thread.draftText.trim(),
                         deliveryState = MessageDeliveryState.PENDING,
                         createdAtEpochMs = System.currentTimeMillis(),
                     )

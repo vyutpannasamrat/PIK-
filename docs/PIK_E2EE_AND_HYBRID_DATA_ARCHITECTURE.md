@@ -77,7 +77,7 @@ Consolidates Pik's E2EE, offline-delivery, hybrid local/cloud storage, and mobil
 
 ## 6. Encrypted Image & File Sharing
 1. Validate type/size in app-private storage; strip EXIF/GPS metadata by default.
-2. Generate fresh random per-attachment AEAD key (`AES-GCM` or `XChaCha20-Poly1305`); encrypt locally (authenticated chunking for large files).
+2. Generate fresh random per-attachment AEAD key (`AES-GCM` or `XChaCha20-Poly1305`); encrypt locally (authenticated chunking for large files). **Generate the 12-byte GCM IV explicitly via `SecureRandom().nextBytes(ByteArray(12))` and pass it via `GCMParameterSpec(128, iv)`—never rely on implicit JCA provider IV generation.**
 3. Upload **only** ciphertext blob to private object storage with random non-semantic object names and short-lived scoped URLs.
 4. Carry attachment ID, locator, algorithm/version, nonce/IV, and wrapped key **only inside the E2EE message envelope**.
 

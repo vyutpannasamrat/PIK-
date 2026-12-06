@@ -14,7 +14,7 @@ class ChatMessageStateMachineTest {
         val m1Updated = m1.copy(deliveryState = MessageDeliveryState.READ)
 
         val list = ChatMessageStateMachine.upsertMessage(listOf(m1, m2), m1Updated)
-        assertEquals(listOf("First", "Second"), list.map { it.plaintextBody })
+        assertEquals(listOf("First", "Second"), list.map { it.decryptedBody })
         assertEquals(MessageDeliveryState.READ, list[1].deliveryState)
     }
 

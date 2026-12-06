@@ -2,6 +2,7 @@ package com.pik.app
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
@@ -22,8 +23,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
 import com.pik.core.designsystem.PikTheme
+import com.pik.core.navigation.PikRoute
 import com.pik.core.navigation.PikTopLevelTab
+import com.pik.core.security.SecureScreenFlag
 import com.pik.feature.authentication.AuthScreen
 import com.pik.feature.chat.ChatThreadScreen
 import com.pik.feature.connection.ConnectionPortalScreen
@@ -36,78 +42,99 @@ import com.pik.feature.recommendations.ExploreScreen
 import com.pik.feature.safety.ConsentCentreScreen
 import dagger.hilt.android.AndroidEntryPoint
 
-private enum class EntryStage { AUTH, ONBOARDING, MAIN }
 private enum class YouSubScreen { ROOT, CONNECTION_PORTAL, DUO_WALLET, CONSENT_CENTRE }
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        SecureScreenFlag.enable(this) // REM-013: Prevent screenshots/recents leakage on sensitive screens
         enableEdgeToEdge()
         setContent {
             PikTheme {
-                PikAppRoot()
+                PikNavRoot()
             }
         }
     }
 }
 
 @Composable
-private fun PikAppRoot() {
-    var entryStage by remember { mutableStateOf(EntryStage.AUTH) }
+private fun PikNavRoot() {
+    val navController = rememberNavController()
+    NavHost(navController = navController, startDestination = PikRoute.Auth) {
+        composable<PikRoute.Auth> {
+            AuthScreen(onContinueToOnboarding = { navController.navigate(PikRoute.Onboarding) })
+        }
+        composable<PikRoute.Onboarding> {
+            OnboardingScreen(
+                onComplete = {
+                    navController.navigate(PikRoute.Home) {
+                        popUpTo<PikRoute.Auth> { inclusive = true }
+                    }
+                },
+            )
+        }
+        composable<PikRoute.Home> {
+            PikMainShell()
+        }
+    }
+}
+
+@Composable
+private fun PikMainShell() {
     var selectedTab by remember { mutableStateOf(PikTopLevelTab.HOME) }
     var youSubScreen by remember { mutableStateOf(YouSubScreen.ROOT) }
 
-    when (entryStage) {
-        EntryStage.AUTH -> AuthScreen(onContinueToOnboarding = { entryStage = EntryStage.ONBOARDING })
-        EntryStage.ONBOARDING -> OnboardingScreen(onComplete = { entryStage = EntryStage.MAIN })
-        EntryStage.MAIN -> Scaffold(
-            bottomBar = {
-                NavigationBar {
-                    PikTopLevelTab.entries.forEach { tab ->
-                        NavigationBarItem(
-                            selected = tab == selectedTab,
-                            onClick = {
-                                selectedTab = tab
-                                if (tab != PikTopLevelTab.YOU) youSubScreen = YouSubScreen.ROOT
-                            },
-                            icon = { Text(tab.label.take(1)) },
-                            label = { Text(tab.label) },
-                        )
-                    }
+    BackHandler(enabled = selectedTab == PikTopLevelTab.YOU && youSubScreen != YouSubScreen.ROOT) {
+        youSubScreen = YouSubScreen.ROOT // REM-063
+    }
+
+    Scaffold(
+        bottomBar = {
+            NavigationBar {
+                PikTopLevelTab.entries.forEach { tab ->
+                    NavigationBarItem(
+                        selected = tab == selectedTab,
+                        onClick = {
+                            selectedTab = tab
+                            if (tab != PikTopLevelTab.YOU) youSubScreen = YouSubScreen.ROOT
+                        },
+                        icon = { Text(tab.label.take(1)) },
+                        label = { Text(tab.label) },
+                    )
                 }
-            },
-        ) { innerPadding ->
-            val modifier = Modifier.fillMaxSize().padding(innerPadding)
-            when (selectedTab) {
-                PikTopLevelTab.HOME -> HomeFeedScreen(modifier = modifier)
-                PikTopLevelTab.DISCOVER -> DiscoverScreen(modifier = modifier)
-                PikTopLevelTab.CREATE -> CreateHubScreen(
-                    onOpenChat = { selectedTab = PikTopLevelTab.INBOX },
+            }
+        },
+    ) { innerPadding ->
+        val modifier = Modifier.fillMaxSize().padding(innerPadding)
+        when (selectedTab) {
+            PikTopLevelTab.HOME -> HomeFeedScreen(modifier = modifier)
+            PikTopLevelTab.DISCOVER -> DiscoverScreen(modifier = modifier)
+            PikTopLevelTab.CREATE -> CreateHubScreen(
+                onOpenChat = { selectedTab = PikTopLevelTab.INBOX },
+                modifier = modifier,
+            )
+            PikTopLevelTab.INBOX -> ChatThreadScreen(modifier = modifier)
+            PikTopLevelTab.EXPLORE -> ExploreScreen(modifier = modifier)
+            PikTopLevelTab.YOU -> when (youSubScreen) {
+                YouSubScreen.ROOT -> YouDashboardScreen(
+                    onOpenConnectionPortal = { youSubScreen = YouSubScreen.CONNECTION_PORTAL },
+                    onOpenDuoWallet = { youSubScreen = YouSubScreen.DUO_WALLET },
+                    onOpenConsentCentre = { youSubScreen = YouSubScreen.CONSENT_CENTRE },
                     modifier = modifier,
                 )
-                PikTopLevelTab.INBOX -> ChatThreadScreen(modifier = modifier)
-                PikTopLevelTab.EXPLORE -> ExploreScreen(modifier = modifier)
-                PikTopLevelTab.YOU -> when (youSubScreen) {
-                    YouSubScreen.ROOT -> YouDashboardScreen(
-                        onOpenConnectionPortal = { youSubScreen = YouSubScreen.CONNECTION_PORTAL },
-                        onOpenDuoWallet = { youSubScreen = YouSubScreen.DUO_WALLET },
-                        onOpenConsentCentre = { youSubScreen = YouSubScreen.CONSENT_CENTRE },
-                        modifier = modifier,
-                    )
-                    YouSubScreen.CONNECTION_PORTAL -> SubScreenWrapper(
-                        onBack = { youSubScreen = YouSubScreen.ROOT },
-                        modifier = modifier,
-                    ) { ConnectionPortalScreen() }
-                    YouSubScreen.DUO_WALLET -> SubScreenWrapper(
-                        onBack = { youSubScreen = YouSubScreen.ROOT },
-                        modifier = modifier,
-                    ) { DuoWalletScreen() }
-                    YouSubScreen.CONSENT_CENTRE -> SubScreenWrapper(
-                        onBack = { youSubScreen = YouSubScreen.ROOT },
-                        modifier = modifier,
-                    ) { ConsentCentreScreen() }
-                }
+                YouSubScreen.CONNECTION_PORTAL -> SubScreenWrapper(
+                    onBack = { youSubScreen = YouSubScreen.ROOT },
+                    modifier = modifier,
+                ) { ConnectionPortalScreen() }
+                YouSubScreen.DUO_WALLET -> SubScreenWrapper(
+                    onBack = { youSubScreen = YouSubScreen.ROOT },
+                    modifier = modifier,
+                ) { DuoWalletScreen() }
+                YouSubScreen.CONSENT_CENTRE -> SubScreenWrapper(
+                    onBack = { youSubScreen = YouSubScreen.ROOT },
+                    modifier = modifier,
+                ) { ConsentCentreScreen() }
             }
         }
     }

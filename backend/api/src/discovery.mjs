@@ -3,7 +3,8 @@ import { errorResponse, okResponse } from "./middleware.mjs";
 const VALID_MODES = new Set(["FRIENDS", "DATING", "CASUAL"]);
 
 /**
- * /api/v1/discovery — Enforces Model A 18+ gate, block exclusion, and strict mode isolation.
+ * /api/v1/discovery — Enforces Model A 18+ gate, DPDP dating consent (REM-066),
+ * block exclusion, and strict mode isolation.
  */
 export function handleDiscoveryQuery(req, { correlationId, user }) {
   if (!user.ageEligible18Plus) {
@@ -12,6 +13,14 @@ export function handleDiscoveryQuery(req, { correlationId, user }) {
   const mode = req.query?.mode;
   if (!VALID_MODES.has(mode)) {
     return errorResponse(400, "INVALID_MODE", "Mode must be FRIENDS, DATING, or CASUAL.", correlationId);
+  }
+  if (mode === "DATING" && req.consents?.DISCOVERY_DATING !== true) {
+    return errorResponse(
+      403,
+      "CONSENT_REQUIRED",
+      "Explicit DPDP consent for DATING discovery is required.",
+      correlationId,
+    );
   }
 
   const blocked = new Set(req.blockedUserIds ?? []);

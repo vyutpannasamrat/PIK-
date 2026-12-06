@@ -1,5 +1,7 @@
 package com.pik.domain.chat
 
+import kotlinx.serialization.Transient
+
 enum class MessageDeliveryState {
     PENDING,
     SENT,
@@ -38,7 +40,7 @@ data class ChatMessage(
     val senderId: String,
     val clientIdempotencyKey: String,
     val sequenceNumber: Long,
-    val plaintextBody: String, // Decrypted locally; server only sees ciphertext
+    @Transient val decryptedBody: String = "", // Local-only decrypted text; never serialized or persisted unencrypted (REM-061)
     val deliveryState: MessageDeliveryState,
     val reactions: Map<String, PrimaryReaction> = emptyMap(),
     val createdAtEpochMs: Long,

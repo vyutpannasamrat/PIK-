@@ -22,6 +22,7 @@ object EncryptedDatabaseFactory {
             val factory = SupportOpenHelperFactory(passphrase)
             Room.databaseBuilder(context.applicationContext, PikDatabase::class.java, DB_NAME)
                 .openHelperFactory(factory)
+                .addMigrations(PikDatabaseMigrations.MIGRATION_1_2)
                 .fallbackToDestructiveMigration(false)
                 .build()
         } finally {

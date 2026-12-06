@@ -1,9 +1,9 @@
 # Pik Prema Ishq Kadal — Current Status
 
-- **Last Updated**: 2026-12-04
-- **Phase**: Blueprint & Pik Engineering Brain Initialized
+- **Last Updated**: 2026-12-06
+- **Phase**: Gap-Validation Remediation Applied (`ADR-038`); Android Build Verification Pending SDK
 - **Workspace Rules**: Saved in [AGENTS.md](../AGENTS.md)
-- **Engineering Brain**: Saved in `docs/` (13 specification and tracking documents)
+- **Engineering Brain**: Saved in `docs/` (specification, security, and tracking documents)
 
 ## Completed
 - Saved permanent workspace engineering rules (`AGENTS.md`), including the Master Product Vision, 25 modules (A–Y, including `Pik Celebrations & Experiences`), 16 signature features, bold non-generic design mandate, and technical blueprint rules.
@@ -28,7 +28,8 @@
 - **Compose UI & `:data` Wiring (`IMPLEMENTED_UNVERIFIED`)**:
   - Wired `:data` (`DefaultAuthRepository`, `DataModule` Hilt bindings), `AuthScreen`, `OnboardingScreen` (`18+` gate + mode selection), `HomeFeedScreen`, `DiscoverScreen` (`Friends`/`Dating`/`Casual` isolation), `ChatThreadScreen` (E2EE + 4 fading reactions + theme toggle), `ExploreScreen` (belief-separated Celebrations), `YouDashboardScreen`, and the 6-tab `MainActivity` host.
 - **Backend `/api/v1/*` Zero-Trust Handlers & Contract Tests (`VERIFIED` locally via `node --test`)**:
-  - Implemented `backend/api/src/{middleware,discovery,chat,finance,moderation,connection,dsar,promises}.mjs` and `backend/api/test/api.test.mjs`; ran `node --test backend/api/test/api.test.mjs` on Node `v24.22.1` (`8/8` passed, `0` failed, `0` skipped).
+  - Implemented and upgraded `backend/api/src/{middleware,discovery,chat,finance,moderation,connection,dsar,promises}.mjs` and `backend/api/test/api.test.mjs` with Supabase HS256 JWT verification (`REM-035`), `DISCOVERY_DATING` DPDP consent enforcement (`REM-066`), chat block enforcement (`REM-025`), first-message cold-intro anti-spam rate limiting (`REM-052`), and DSAR `pulseUserFeaturesPurged` + per-entry `pseudonym_id` flags (`REM-068`, `REM-070`); ran `node --test backend/api/test/api.test.mjs` on Node `v24.22.1` (`11/11` passed, `0` failed, `0` skipped).
+  - **Gap-Validation & Remediation (`ADR-038`)**: Added `docs/PIK_TRUST_AND_SAFETY_CSAM_AND_MODERATION_PIPELINE.md` (`NG-01`/`NG-02`) and `docs/PIK_ANDROID_FCM_OEM_INDIA_GUIDE.md` (`NG-04`); updated `PIK_E2EE_AND_HYBRID_DATA_ARCHITECTURE.md` (`NG-05`) and `PRE_CODE_ARCHITECTURE_LOCKS.md` (`NG-03`); renamed `ChatMessage.plaintextBody` -> `@Transient decryptedBody` (`REM-061`), added explicit `SecureRandom` IV in `AttachmentAesGcmCipher` (`REM-019`), wired `SecureScreenFlag.enable(this)` + `NavHost` + `BackHandler` in `MainActivity.kt`, updated `AndroidManifest.xml`, `strings.xml`, and `proguard-rules.pro`, added Room `MIGRATION_1_2`, and added `backend/supabase/migrations/0005_remediation_triggers_audit_dsar.sql` (+ rollback). Android Gradle compilation/unit tests remain `IMPLEMENTED_UNVERIFIED` locally because `ANDROID_HOME` is not installed.
   - **E2EE & Hybrid Data Architecture (`ADR-033`)**: Integrated `docs/PIK_E2EE_AND_HYBRID_DATA_ARCHITECTURE.md` (Signal `X3DH/PQXDH`, `Double Ratchet`, prekey lifecycle, attachment wrapping, 9-class data policy).
 - **Verification Note**: All active core Android features (`F-01`–`F-22`) are scaffolded/implemented at `IMPLEMENTED_UNVERIFIED` status (with `F-23`–`F-27` intentionally held in `FUTURE` per `ADR-016`). Android Gradle build/unit tests (`15` `*Test.kt` files), Supabase SQL execution, live third-party provider keys (`BLOCKED`), OWASP MASTG rooted testing, and India DPDP legal counsel sign-off remain pending before production launch.
 - **Security Baseline (`ADR-017`, `ADR-018`)**: Locked 8-layer **OWASP MASVS v2 / MASTG / ASVS / NIST SSDF / ISO 27001 & 27701** cross-cutting security foundation, **E2EE by default** for private 1:1/group messaging & media (`GAP-PROD-004` resolved), Zero-Trust backend rules, and the 10 Permanent Engineering Security Policy Rules in [SECURITY_AND_PRIVACY.md](SECURITY_AND_PRIVACY.md).

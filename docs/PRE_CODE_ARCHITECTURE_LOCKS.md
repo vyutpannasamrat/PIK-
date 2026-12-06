@@ -32,8 +32,9 @@ Because private messages are **E2EE by default** (`ADR-018`), search is strictly
 
 ---
 
-## 4. `GAP-PROD-004` — E2EE Launch Scope *(Resolved via `ADR-018`)*
+## 4. `GAP-PROD-004` — E2EE Launch Scope *(Resolved via `ADR-018` + `NG-03`)*
 - **Locked**: E2EE by default for 1:1 chats, group chats, voice notes, photos, videos, and files. AI assistance in chat runs via **on-device processing** or **explicit user-authorised snippet sharing**.
+- **Domain Boundary (`NG-03` / `REM-061`)**: `ChatMessage` must name its local-only field `decryptedBody` (never `plaintextBody`) and mark it `@Ignore` / `@Transient` so it can never be accidentally persisted to unencrypted tables or serialized to backend APIs.
 
 ---
 

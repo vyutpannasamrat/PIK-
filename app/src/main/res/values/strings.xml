@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Pik</string>
+    <string name="welcome_title">Welcome to Pik</string>
+    <string name="welcome_subtitle">Strictly 18+ human-connection platform. Your privacy is the default.</string>
+    <string name="back_to_you">Back to You</string>
+</resources>
