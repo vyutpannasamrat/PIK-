@@ -1,0 +1,235 @@
+{
+  "schema_version": "1.0.0",
+  "engine": "PIK Research-to-Product Engine",
+  "adr_compliance": ["ADR-039", "ADR-040"],
+  "records": [
+    {
+      "research_id": "PIK-PSY-0001",
+      "concept": "Perceived Partner Responsiveness (PPR)",
+      "sources": ["SRC-0003", "SRC-0004", "SRC-0067"],
+      "evidence_tier": "Strong with boundary conditions",
+      "evidence": "Event-contingent and 42-day couple diary studies show disclosure + PPR predict daily intimacy.",
+      "limitations": "Western/married sample skew; does not justify automated chat-log diagnosis.",
+      "pik_features": ["F-14", "F-22"],
+      "everyday_experience": "Improve conversations",
+      "user_benefit": "Voluntary non-intimate conversation prompts and clarification cues.",
+      "implementation": {
+        "math_method": "Explicit user-selected context tags",
+        "code": ["RelationshipAnalyticsEngine.kt"],
+        "consent_scope": "ANALYTICS_INSIGHTS"
+      },
+      "validation": "EXP-0003 user-reported clarity and comfort vs. baseline.",
+      "missing_evidence": "Indian dyadic diary replication.",
+      "status": "implemented_unverified"
+    },
+    {
+      "research_id": "PIK-PSY-0002",
+      "concept": "Adult Friendship Time Investment",
+      "sources": ["SRC-0008", "SRC-0016", "SRC-0030"],
+      "evidence_tier": "Moderate",
+      "evidence": "Close friendship formation requires tens of hours of shared time across weeks; social ties correlate with well-being (N=308,849).",
+      "limitations": "Student/Western skew; contact count does not equal quality.",
+      "pik_features": ["F-07", "F-09", "F-11", "F-19"],
+      "everyday_experience": "Build friendships",
+      "user_benefit": "Dedicated Friends discovery mode, shared activity prompts, and reconnection milestones.",
+      "implementation": {
+        "math_method": "MOD-0003, MOD-0004",
+        "code": ["DiscoveryPolicyFilter.kt", "SocialCirclePrivacyGuard.kt"],
+        "consent_scope": "NONE"
+      },
+      "validation": "EXP-0003 offline activity and reconnection opt-in rates.",
+      "missing_evidence": "Tier-2/3 Indian friendship longitudinal data (GAP-006).",
+      "status": "implemented_unverified"
+    },
+    {
+      "research_id": "PIK-PSY-0003",
+      "concept": "Self-Determination Theory (SDT)",
+      "sources": ["SRC-0028"],
+      "evidence_tier": "Established",
+      "evidence": "Meta-analysis (881 samples, N=443,556) ties autonomy, competence, and relatedness support to well-being.",
+      "limitations": "Does not validate coercive gamification or punitive streaks.",
+      "pik_features": ["F-15", "F-19", "F-22"],
+      "everyday_experience": "Understand yourself",
+      "user_benefit": "User-paced goals and habits with zero shaming streaks.",
+      "implementation": {
+        "math_method": "Non-punitive milestone state",
+        "code": ["SoloModeHabitTracker.kt", "MilestoneAchievementEvaluator.kt"],
+        "consent_scope": "NONE"
+      },
+      "validation": "Zero punitive streak logic; voluntary retention benchmarking.",
+      "missing_evidence": "Internal staging retention evaluation.",
+      "status": "implemented_unverified"
+    },
+    {
+      "research_id": "PIK-PSY-0004",
+      "concept": "Implementation Intentions & Goal Monitoring",
+      "sources": ["SRC-0035"],
+      "evidence_tier": "Established",
+      "evidence": "Meta-analyses (94 tests d=0.65; 138 RCTs N=19,951) show if-then plans and monitoring aid goal attainment.",
+      "limitations": "Effect varies by commitment readiness and reminder fatigue.",
+      "pik_features": ["F-15"],
+      "everyday_experience": "Manage commitments",
+      "user_benefit": "Turn voluntary promises into timezone-aware actionable plans in Promise Garden.",
+      "implementation": {
+        "math_method": "Timezone-aware recurrence rules",
+        "code": ["PromiseRecurrenceCalculator.kt", "promises.mjs"],
+        "consent_scope": "NONE"
+      },
+      "validation": "Unit and API tests pass (promises.mjs); completion vs. fatigue in staging.",
+      "missing_evidence": "Indian dyadic promise-completion RCT.",
+      "status": "implemented_unverified"
+    },
+    {
+      "research_id": "PIK-PSY-0005",
+      "concept": "Cognitive Load Theory & Working Memory Limits",
+      "sources": ["SRC-0038", "SRC-0040"],
+      "evidence_tier": "Established",
+      "evidence": "High element interactivity and extraneous load degrade task comprehension and completion.",
+      "limitations": "Optimal chunking varies by user familiarity.",
+      "pik_features": ["F-04", "F-06"],
+      "everyday_experience": "Understand yourself",
+      "user_benefit": "Chunked adaptive questionnaires instead of 200-question onboarding walls.",
+      "implementation": {
+        "math_method": "MOD-0001 (fatigue penalty delta*F_i)",
+        "code": ["AdaptiveQuestionnaireEngine.kt"],
+        "consent_scope": "NONE"
+      },
+      "validation": "Onboarding completion and drop-off telemetry.",
+      "missing_evidence": "A/B batch-size testing in staging.",
+      "status": "implemented_unverified"
+    },
+    {
+      "research_id": "PIK-PSY-0006",
+      "concept": "Social Comparison Guardrail",
+      "sources": ["SRC-0043", "SRC-0044", "SRC-0045"],
+      "evidence_tier": "Established",
+      "evidence": "Upward social comparison on social media negatively affects well-being and self-esteem (g=-0.24, N=7,679).",
+      "limitations": "Not all social feeds trigger upward comparison equally.",
+      "pik_features": ["F-07", "F-09", "F-14"],
+      "everyday_experience": "Understand patterns",
+      "user_benefit": "No popularity leaderboards; message balance shown privately only to less-active participant.",
+      "implementation": {
+        "math_method": "MOD-0005",
+        "code": ["RelationshipAnalyticsEngine.kt"],
+        "consent_scope": "ANALYTICS_INSIGHTS"
+      },
+      "validation": "RelationshipAnalyticsEngineTest verifies private-only balance hint.",
+      "missing_evidence": "UI accessibility & user comfort review in staging.",
+      "status": "implemented_unverified"
+    },
+    {
+      "research_id": "PIK-PSY-0007",
+      "concept": "Habit Formation Timelines",
+      "sources": ["SRC-0047", "SRC-0048"],
+      "evidence_tier": "Moderate",
+      "evidence": "Habit automaticity is nonlinear (median 59-66 days, range 4-335 days; N=2,601), debunking fixed 21-day claims.",
+      "limitations": "High risk-of-bias in source studies; high inter-behaviour variance.",
+      "pik_features": ["F-15"],
+      "everyday_experience": "Manage commitments",
+      "user_benefit": "Flexible cues without arbitrary streak-break penalties.",
+      "implementation": {
+        "math_method": "Flexible reminder cadence",
+        "code": ["SoloModeHabitTracker.kt"],
+        "consent_scope": "NONE"
+      },
+      "validation": "Compare flexible vs. fixed cues in internal testing.",
+      "missing_evidence": "Longitudinal retention data.",
+      "status": "implemented_unverified"
+    },
+    {
+      "research_id": "PIK-PSY-0008",
+      "concept": "Epistemic Curiosity & Knowledge Gaps",
+      "sources": ["SRC-0046", "SRC-0049"],
+      "evidence_tier": "Moderate",
+      "evidence": "Curiosity interventions improve engagement (g=0.57); moderate gaps spark curiosity while high-stakes gaps cause avoidance.",
+      "limitations": "Task curiosity does not imply readiness for intimate disclosure.",
+      "pik_features": ["F-06", "F-19"],
+      "everyday_experience": "Discover together",
+      "user_benefit": "Sensitivity-aware question sequencing and playful discovery experiences.",
+      "implementation": {
+        "math_method": "MOD-0001 (sensitivity cost lambda*S_i)",
+        "code": ["AdaptiveQuestionnaireEngine.kt", "ExperienceEcosystemModels.kt"],
+        "consent_scope": "NONE"
+      },
+      "validation": "Track question skip rates by sensitivity tier.",
+      "missing_evidence": "Item sensitivity calibration (EXP-0001).",
+      "status": "implemented_unverified"
+    },
+    {
+      "research_id": "PIK-PSY-0009",
+      "concept": "Communication Accommodation & Hinglish Boundaries",
+      "sources": ["SRC-0021", "SRC-0069", "SRC-0071"],
+      "evidence_tier": "Established",
+      "evidence": "Communication accommodation correlates with solidarity (N=18,382); Hinglish NLP emotion classifiers have high error rates.",
+      "limitations": "Non-standard Romanized spelling and sarcasm break automated sentiment models (GAP-004).",
+      "pik_features": ["F-08", "F-22"],
+      "everyday_experience": "Improve conversations",
+      "user_benefit": "Respect user language/tone preferences and block unreliable chat-emotion classifiers.",
+      "implementation": {
+        "math_method": "No chat-emotion ML; explicit user language settings",
+        "code": ["ChatThreadScreen.kt"],
+        "consent_scope": "NONE"
+      },
+      "validation": "Zero Hinglish emotion classifiers in codebase.",
+      "missing_evidence": "Regional Indian language UX testing.",
+      "status": "implemented_unverified"
+    },
+    {
+      "research_id": "PIK-PSY-0010",
+      "concept": "Social Networks, Homophily & Weak Ties",
+      "sources": ["SRC-0058", "SRC-0059", "SRC-0061", "SRC-0062"],
+      "evidence_tier": "Established",
+      "evidence": "Homophily drives >50% of apparent contagion; weak ties bridge disconnected communities.",
+      "limitations": "Observational confounding; network centrality does not measure human worth.",
+      "pik_features": ["F-07", "F-09", "F-13", "F-21"],
+      "everyday_experience": "Build friendships",
+      "user_benefit": "Cross-profession and cross-circle discovery alongside shared-interest matching.",
+      "implementation": {
+        "math_method": "MOD-0010 (UCB exploration bonus)",
+        "code": ["PikPulseRanker.kt", "DiscoveryPolicyFilter.kt"],
+        "consent_scope": "ANALYTICS_INSIGHTS"
+      },
+      "validation": "PikPulseRankerTest verifies pre-rank safety gate and diversity.",
+      "missing_evidence": "Agent-based fairness simulation before live rollout.",
+      "status": "implemented_unverified"
+    },
+    {
+      "research_id": "PIK-PSY-0011",
+      "concept": "Gift Behavioural Economics (Gifts != Debt)",
+      "sources": ["SRC-0022", "SRC-0055"],
+      "evidence_tier": "Established",
+      "evidence": "Mixing market debt norms into gift-giving erodes relational trust.",
+      "limitations": "Cultural gift reciprocity norms vary across communities.",
+      "pik_features": ["F-12"],
+      "everyday_experience": "Manage commitments",
+      "user_benefit": "Gifts recorded in Gift Memory never convert into DUO WALLET debt or breakup obligations.",
+      "implementation": {
+        "math_method": "Exact BigDecimal double-entry ledger separation",
+        "code": ["GiftMemoryPolicy.kt", "FinancialLedgerEngine.kt", "finance.mjs"],
+        "consent_scope": "NONE"
+      },
+      "validation": "Verified in api.test.mjs (giftsExcludedFromDebt: true).",
+      "missing_evidence": "End-to-end UI usability review.",
+      "status": "verified_backend_unverified_android"
+    },
+    {
+      "research_id": "PIK-PSY-0012",
+      "concept": "Longitudinal Relationship Limits & Uncertainty",
+      "sources": ["SRC-0001", "SRC-0002", "SRC-0005", "SRC-0009", "SRC-0025", "SRC-0026"],
+      "evidence_tier": "Established",
+      "evidence": "Self-reports explain <=45% baseline satisfaction; longitudinal change is largely unpredictable (Joel 2020, N=11,196 couples); translation != invariance.",
+      "limitations": "Group statistics cannot predict individual couple success or diagnose psychological traits.",
+      "pik_features": ["F-06", "F-07", "F-14"],
+      "everyday_experience": "Understand patterns",
+      "user_benefit": "Four separate profile metrics, temporal preference updates (no lie detector), and honest uncertainty.",
+      "implementation": {
+        "math_method": "MOD-0002, MOD-0004, MOD-0007, DIF/CFA",
+        "code": ["DiscoveryPolicyFilter.kt", "RelationshipAnalyticsEngine.kt"],
+        "consent_scope": "ANALYTICS_INSIGHTS"
+      },
+      "validation": "Unit tests enforce hard intent gates and missing data != incompatibility.",
+      "missing_evidence": "Cross-language CFA/DIF validation (GAP-003, EXP-0002).",
+      "status": "implemented_unverified"
+    }
+  ]
+}
