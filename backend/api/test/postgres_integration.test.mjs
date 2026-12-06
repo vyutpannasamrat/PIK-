@@ -360,6 +360,13 @@ test(
       assert.equal(relHydrated.messagesCount, 1);
       assert.equal(relHydrated.ticketsCount, 0); // Rolled-back ticket did not persist
 
+      // Verify repo3 cold-starts and hydrates domain snapshots purely from relational PostgreSQL tables (even when pik_domain_records has no auth/chat snapshots)
+      const repo3 = createPersistenceRepository({ env: { PIK_ENV: "production", DATABASE_URL: process.env.DATABASE_URL }, sqlClient: pool });
+      await repo3.hydrate();
+      assert.equal(repo3.loadAuthSnapshot().usersById.get("u-live-1").email, "live@pik.in");
+      assert.equal(repo3.loadChatSnapshot().messages.length, 1);
+      assert.equal(repo3.loadChatSnapshot().conversationsById.get("c-live-1").members.length, 2);
+
       // Rollback 0010 cleanly
       await repo.pgAdapter.rollbackMigration(path.join(migrationsDir, "0010_runtime_domain_tables_rollback.sql"));
       assert.ok(downSql.includes("DROP TABLE"));

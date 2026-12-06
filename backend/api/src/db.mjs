@@ -81,7 +81,13 @@ export function createPersistenceRepository({
       versionByDomain.set(row.domain, Number(row.version ?? 1));
     }
     if (relationalRepos) {
-      await relationalRepos.hydrateRelationalDomains();
+      const rel = await relationalRepos.hydrateRelationalDomains();
+      if (rel?.relationalTablesPresent && rel.hydratedSnapshots) {
+        for (const [domainKey, snap] of Object.entries(rel.hydratedSnapshots)) {
+          const existing = hydratedDomains.get(domainKey) ?? {};
+          hydratedDomains.set(domainKey, { ...existing, ...snap });
+        }
+      }
     }
     hydrated = true;
     return { mode, hydrated: true, relational: Boolean(relationalRepos), domains: [...hydratedDomains.keys()] };

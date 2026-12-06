@@ -144,10 +144,17 @@ test("Relational PostgreSQL repositories persist normalized tables in transactio
   assert.equal(sqlClient.tables.financial_expenses.size, 1);
   assert.equal(sqlClient.tables.financial_expense_shares.size, 1);
 
+  // Clear generic snapshot table to prove cold-start hydration reconstructs directly from normalized relational tables
+  sqlClient.tables.pik_domain_records.clear();
+
   // Cold-start hydration on repo2 reads normalized relational tables
   const repo2 = createPersistenceRepository({ env: { PIK_ENV: "production" }, sqlClient });
   const hyd = await repo2.hydrate();
   assert.equal(hyd.relational, true);
+  assert.equal(repo2.loadAuthSnapshot().usersById.get("u1").email, "a@pik.in");
+  assert.equal(repo2.loadChatSnapshot().messages.length, 1);
+  assert.equal(repo2.loadChatSnapshot().conversationsById.get("c1").members.length, 2);
+  assert.equal(repo2.loadFinanceSnapshot().expensesById.get("e1").totalAmount, "100.00");
   const rel = await repo2.relationalRepos.hydrateRelationalDomains();
   assert.equal(rel.usersCount, 1);
   assert.equal(rel.conversationsCount, 1);

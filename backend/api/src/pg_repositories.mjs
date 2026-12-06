@@ -262,24 +262,157 @@ export function createRelationalPgRepositories(sqlClient, withTransaction) {
     const shareRes = await sqlClient.query(`SELECT expense_id, participant_id, share_amount, is_settled FROM financial_expense_shares`);
     const ticketsRes = await sqlClient.query(`SELECT id, user_id, category_slug, subject, status, priority, created_at, updated_at FROM support_tickets`);
 
+    const usersRows = usersRes.rows ?? [];
+    const sessionsRows = sessionsRes.rows ?? [];
+    const profilesRows = profilesRes.rows ?? [];
+    const convRows = convRes.rows ?? [];
+    const convMemberRows = convMembersRes.rows ?? [];
+    const msgRows = msgRes.rows ?? [];
+    const expRows = expRes.rows ?? [];
+    const shareRows = shareRes.rows ?? [];
+    const ticketRows = ticketsRes.rows ?? [];
+
+    // Reconstruct domain snapshots directly from normalized relational PostgreSQL rows
+    const usersById = usersRows.map((u) => [
+      u.id,
+      {
+        userId: u.id,
+        email: u.email_hash,
+        passwordHash: u.password_hash ?? null,
+        ageEligible18Plus: Boolean(u.age_eligible_18_plus),
+        accountStatus: u.account_status ?? "ACTIVE",
+        createdAt: u.created_at,
+        deletionRequestedAt: u.deleted_at ?? null,
+      },
+    ]);
+    const userIdByEmail = usersRows.filter((u) => u.email_hash).map((u) => [u.email_hash, u.id]);
+    const sessionsById = sessionsRows.map((s) => [
+      s.id,
+      {
+        sessionId: s.id,
+        userId: s.user_id,
+        deviceId: s.device_id,
+        deviceLabel: s.device_label,
+        refreshTokenHash: s.refresh_token_hash,
+        familyId: s.token_family_id,
+        revokedAt: s.is_revoked ? new Date().toISOString() : null,
+        expiresAt: s.expires_at,
+        createdAt: s.created_at,
+      },
+    ]);
+
+    const profilesByUserId = profilesRows.map((p) => [
+      p.user_id,
+      {
+        userId: p.user_id,
+        username: p.username,
+        displayName: p.display_name,
+        bio: p.bio ?? "",
+        city: p.city ?? "",
+        profession: p.profession ?? null,
+        interests: p.interests ?? [],
+        modes: {
+          FRIENDS: Boolean(p.friends_mode_enabled),
+          DATING: Boolean(p.dating_mode_enabled),
+          CASUAL: Boolean(p.casual_mode_enabled),
+        },
+        updatedAt: p.updated_at,
+      },
+    ]);
+
+    const membersByConv = new Map();
+    for (const cm of convMemberRows) {
+      const list = membersByConv.get(cm.conversation_id) ?? [];
+      list.push(cm.user_id);
+      membersByConv.set(cm.conversation_id, list);
+    }
+    const conversationsById = convRows.map((c) => [
+      c.id,
+      { id: c.id, members: membersByConv.get(c.id) ?? [], createdAt: c.created_at, updatedAt: c.created_at },
+    ]);
+    const messages = msgRows.map((m) => ({
+      id: m.id,
+      conversationId: m.conversation_id,
+      senderId: m.sender_id,
+      clientIdempotencyKey: m.client_idempotency_key,
+      sequenceNumber: Number(m.sequence_number),
+      ciphertextB64: m.ciphertext_b64,
+      deliveryState: m.delivery_state ?? "SENT",
+      createdAt: m.created_at,
+    }));
+    const seqByConvMap = new Map();
+    for (const m of messages) {
+      seqByConvMap.set(m.conversationId, Math.max(seqByConvMap.get(m.conversationId) ?? 0, m.sequenceNumber));
+    }
+
+    const sharesByExp = new Map();
+    for (const sh of shareRows) {
+      const list = sharesByExp.get(sh.expense_id) ?? [];
+      list.push({ participantId: sh.participant_id, shareAmount: String(sh.share_amount), isSettled: Boolean(sh.is_settled) });
+      sharesByExp.set(sh.expense_id, list);
+    }
+    const expensesById = expRows.map((e) => [
+      e.id,
+      {
+        id: e.id,
+        connectionId: e.connection_id,
+        payerId: e.payer_id,
+        totalAmount: String(e.total_amount),
+        currency: e.currency ?? "INR",
+        category: e.category ?? "SHARED",
+        mutualAgreementConfirmed: Boolean(e.mutual_agreement_confirmed),
+        idempotencyKey: e.idempotency_key,
+        shares: sharesByExp.get(e.id) ?? [],
+        createdAt: e.created_at,
+      },
+    ]);
+
+    const tickets = ticketRows.map((t) => [
+      t.id,
+      {
+        id: t.id,
+        userId: t.user_id,
+        categorySlug: t.category_slug,
+        subject: t.subject,
+        status: t.status,
+        priority: t.priority,
+        createdAt: t.created_at,
+        updatedAt: t.updated_at,
+      },
+    ]);
+
+    const hydratedSnapshots = {
+      ...(usersRows.length > 0 || sessionsRows.length > 0
+        ? { auth: { usersById, userIdByEmail, sessionsById } }
+        : {}),
+      ...(profilesRows.length > 0 ? { profile: { profilesByUserId } } : {}),
+      ...(convRows.length > 0 || msgRows.length > 0
+        ? { chat: { conversationsById, messages, seqByConv: Array.from(seqByConvMap.entries()) } }
+        : {}),
+      ...(expRows.length > 0 ? { finance: { expensesById } } : {}),
+      ...(ticketRows.length > 0 ? { support: { tickets } } : {}),
+    };
+
     return {
-      usersCount: usersRes.rows?.length ?? 0,
-      sessionsCount: sessionsRes.rows?.length ?? 0,
-      profilesCount: profilesRes.rows?.length ?? 0,
-      conversationsCount: convRes.rows?.length ?? 0,
-      messagesCount: msgRes.rows?.length ?? 0,
-      expensesCount: expRes.rows?.length ?? 0,
-      ticketsCount: ticketsRes.rows?.length ?? 0,
+      relationalTablesPresent: true,
+      usersCount: usersRows.length,
+      sessionsCount: sessionsRows.length,
+      profilesCount: profilesRows.length,
+      conversationsCount: convRows.length,
+      messagesCount: msgRows.length,
+      expensesCount: expRows.length,
+      ticketsCount: ticketRows.length,
+      hydratedSnapshots,
       rows: {
-        users: usersRes.rows ?? [],
-        sessions: sessionsRes.rows ?? [],
-        profiles: profilesRes.rows ?? [],
-        conversations: convRes.rows ?? [],
-        conversationMembers: convMembersRes.rows ?? [],
-        messages: msgRes.rows ?? [],
-        expenses: expRes.rows ?? [],
-        expenseShares: shareRes.rows ?? [],
-        tickets: ticketsRes.rows ?? [],
+        users: usersRows,
+        sessions: sessionsRows,
+        profiles: profilesRows,
+        conversations: convRows,
+        conversationMembers: convMemberRows,
+        messages: msgRows,
+        expenses: expRows,
+        expenseShares: shareRows,
+        tickets: ticketRows,
       },
     };
   }
