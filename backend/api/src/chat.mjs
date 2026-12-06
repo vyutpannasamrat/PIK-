@@ -136,13 +136,19 @@ export function createChatRelay(
       return errorResponse(400, "VALIDATION_ERROR", "conversationId is required.", correlationId);
     }
     const conv = store.conversationsById.get(conversationId);
-    if (conv && !conv.members.includes(user.userId)) {
+    if (!conv) {
+      return errorResponse(404, "CONVERSATION_NOT_FOUND", "Conversation not found.", correlationId);
+    }
+    if (!conv.members.includes(user.userId)) {
       return errorResponse(403, "FORBIDDEN", "Not a member of this conversation.", correlationId);
     }
-    const messages = store.messages
-      .filter((m) => m.conversationId === conversationId)
+    const beforeSeq = req.query?.beforeSeq ? Number(req.query.beforeSeq) : null;
+    const limit = Math.min(Math.max(Number(req.query?.limit ?? 50), 1), 100);
+    const allSorted = store.messages
+      .filter((m) => m.conversationId === conversationId && (beforeSeq === null || m.sequenceNumber < beforeSeq))
       .sort((a, b) => a.sequenceNumber - b.sequenceNumber);
-    return okResponse(200, { conversationId, messages }, correlationId);
+    const messages = allSorted.slice(-limit);
+    return okResponse(200, { conversationId, messages, hasMore: allSorted.length > messages.length }, correlationId);
   };
 
   handleSendMessage.handleUpdateDeliveryState = (req, { correlationId, user }) => {
@@ -152,6 +158,10 @@ export function createChatRelay(
     }
     const msg = store.messages.find((m) => m.id === messageId);
     if (!msg) return errorResponse(404, "MESSAGE_NOT_FOUND", "Message not found.", correlationId);
+    const conv = store.conversationsById.get(msg.conversationId);
+    if (!conv || !conv.members.includes(user.userId)) {
+      return errorResponse(403, "FORBIDDEN", "Not a member of this conversation.", correlationId);
+    }
     if (msg.senderId === user.userId) {
       return errorResponse(403, "FORBIDDEN", "Sender cannot mark own message as DELIVERED/READ.", correlationId);
     }
