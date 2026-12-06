@@ -32,11 +32,7 @@ import com.pik.domain.discovery.DiscoveryCandidate
 
 @Composable
 fun DiscoverScreen(
-    candidates: List<DiscoveryCandidate> = listOf(
-        DiscoveryCandidate("u1", "Rohan", "Bengaluru", "Architect", listOf("Sketching", "Trekking"), true, true, false, false, 4.2, explanation = "FRIENDS mode match · 2 shared interest(s)"),
-        DiscoveryCandidate("u2", "Ananya", "Bengaluru", "Product Designer", listOf("Indie Film", "Coffee"), true, true, true, false, 3.1, explanation = "DATING/FRIENDS match · Same city"),
-        DiscoveryCandidate("u3", "Kabir", "Bengaluru", "Musician", listOf("Jazz", "Cycling"), true, false, false, true, 6.0, explanation = "CASUAL mode match · 2 shared interest(s)"),
-    ),
+    candidates: List<DiscoveryCandidate> = emptyList(),
     modifier: Modifier = Modifier,
     viewModel: DiscoverViewModel = hiltViewModel(),
 ) {

@@ -283,6 +283,37 @@ export function createPikHttpServer({
     ["POST /api/v1/safety/moderation/decide", guardWithActiveSession(safety.handleDecideCase)],
     ["POST /api/v1/safety/moderation/appeal", guardWithActiveSession(safety.handleSubmitAppeal)],
     ["GET /api/v1/safety/moderation/audit-logs", guardWithActiveSession(safety.handleGetAuditLogs)],
+    ["POST /api/v1/safety/check-ins", guardWithActiveSession(safety.handleCreateSafetyCheckIn)],
+    ["POST /api/v1/safety/check-ins/confirm", guardWithActiveSession(safety.handleConfirmSafetyCheckIn)],
+    ["GET /api/v1/safety/check-ins", guardWithActiveSession(safety.handleListSafetyCheckIns)],
+    ["GET /api/v1/search", guardWithActiveSession((req, { correlationId, user }) => {
+      const q = String(req.query?.q ?? "").trim().toLowerCase();
+      const category = String(req.query?.category ?? "ALL").toUpperCase();
+      if (!q) return okResponse(200, { query: q, people: [], posts: [], groups: [] }, correlationId);
+      const people = (category === "ALL" || category === "PEOPLE")
+        ? [...profileStore.profilesByUserId.values()].filter((p) =>
+            p.visibility !== "HIDDEN" &&
+            !safety.isBlockedBetween(user.userId, p.userId) &&
+            (p.displayName?.toLowerCase().includes(q) ||
+              p.username?.toLowerCase().includes(q) ||
+              p.profession?.toLowerCase().includes(q) ||
+              (p.interests ?? []).some((i) => String(i).toLowerCase().includes(q))),
+          )
+        : [];
+      const posts = (category === "ALL" || category === "POSTS")
+        ? [...socialStore.postsById.values()].filter((p) =>
+            !p.tombstoned &&
+            !safety.isBlockedBetween(user.userId, p.authorId) &&
+            (p.body?.toLowerCase().includes(q) || (p.hashtags ?? []).some((h) => String(h).toLowerCase().includes(q))),
+          )
+        : [];
+      const groups = (category === "ALL" || category === "GROUPS")
+        ? [...socialStore.groupsById.values()].filter((g) =>
+            g.visibility !== "PRIVATE" && (g.name?.toLowerCase().includes(q) || g.topic?.toLowerCase().includes(q)),
+          )
+        : [];
+      return okResponse(200, { query: q, people, posts, groups }, correlationId);
+    })],
     ["POST /api/v1/social/posts", guardWithActiveSession(social.handleCreatePost)],
     ["PUT /api/v1/social/posts", guardWithActiveSession(social.handleEditPost)],
     ["POST /api/v1/social/posts/delete", guardWithActiveSession(social.handleDeletePost)],

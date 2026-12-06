@@ -306,6 +306,7 @@ export function createPersistenceRepository({
         blocksByUserId: new Map(s.blocksByUserId ?? []),
         casesById: new Map(s.casesById ?? []),
         appealsByCaseId: new Map(s.appealsByCaseId ?? []),
+        checkInsById: new Map(s.checkInsById ?? []),
         auditLogs: s.auditLogs ?? [],
       };
     },
@@ -314,6 +315,7 @@ export function createPersistenceRepository({
         blocksByUserId: Array.from(store.blocksByUserId.entries()),
         casesById: Array.from(store.casesById.entries()),
         appealsByCaseId: Array.from(store.appealsByCaseId.entries()),
+        checkInsById: Array.from((store.checkInsById ?? new Map()).entries()),
         auditLogs: store.auditLogs,
       });
     },

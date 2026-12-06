@@ -15,6 +15,7 @@ export function createSafetyStore(initial = {}) {
     blocksByUserId: toMap(initial.blocksByUserId),
     casesById: toMap(initial.casesById),
     appealsByCaseId: toMap(initial.appealsByCaseId),
+    checkInsById: toMap(initial.checkInsById),
     auditLogs: Array.isArray(initial.auditLogs) ? [...initial.auditLogs] : [],
   };
 }
@@ -199,6 +200,47 @@ export function createSafetyService(store = createSafetyStore(), { onPersist } =
         return errorResponse(403, "STAFF_ROLE_REQUIRED", "Verified human moderation staff required.", correlationId);
       }
       return okResponse(200, { auditLogs: store.auditLogs }, correlationId);
+    },
+
+    handleCreateSafetyCheckIn(req, { correlationId, user }) {
+      const { trustedContactName, trustedContactPhoneOrId, expectedReturnAtIso, locationNote = "" } = req.body ?? {};
+      if (!trustedContactName || !trustedContactPhoneOrId || !expectedReturnAtIso) {
+        return errorResponse(400, "VALIDATION_ERROR", "trustedContactName, trustedContactPhoneOrId, and expectedReturnAtIso required.", correlationId);
+      }
+      if (!store.checkInsById) store.checkInsById = new Map();
+      const checkIn = {
+        id: randomUUID(),
+        userId: user.userId,
+        trustedContactName: String(trustedContactName).trim(),
+        trustedContactPhoneOrId: String(trustedContactPhoneOrId).trim(),
+        expectedReturnAtIso: String(expectedReturnAtIso),
+        locationNote: String(locationNote).trim(),
+        status: "ACTIVE",
+        disclaimer: "Safety Shield check-in only — not a replacement for emergency services.",
+        createdAt: new Date(req.nowMs ?? Date.now()).toISOString(),
+        confirmedAt: null,
+      };
+      store.checkInsById.set(checkIn.id, checkIn);
+      recordAudit(user.userId, "SAFETY_CHECK_IN_CREATED", checkIn.id, {}, req.nowMs);
+      persist();
+      return okResponse(201, checkIn, correlationId);
+    },
+
+    handleConfirmSafetyCheckIn(req, { correlationId, user }) {
+      const { checkInId } = req.body ?? {};
+      const checkIn = store.checkInsById?.get(checkInId);
+      if (!checkIn) return errorResponse(404, "CHECK_IN_NOT_FOUND", "Safety check-in not found.", correlationId);
+      if (checkIn.userId !== user.userId) return errorResponse(403, "FORBIDDEN", "Not check-in owner.", correlationId);
+      checkIn.status = "CONFIRMED_SAFE";
+      checkIn.confirmedAt = new Date(req.nowMs ?? Date.now()).toISOString();
+      recordAudit(user.userId, "SAFETY_CHECK_IN_CONFIRMED", checkIn.id, {}, req.nowMs);
+      persist();
+      return okResponse(200, checkIn, correlationId);
+    },
+
+    handleListSafetyCheckIns(_req, { correlationId, user }) {
+      const checkIns = [...(store.checkInsById?.values() ?? [])].filter((c) => c.userId === user.userId);
+      return okResponse(200, { checkIns }, correlationId);
     },
   };
 }
