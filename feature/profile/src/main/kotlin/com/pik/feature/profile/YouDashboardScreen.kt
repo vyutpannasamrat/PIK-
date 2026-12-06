@@ -1,0 +1,67 @@
+package com.pik.feature.profile
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+
+@Composable
+fun YouDashboardScreen(
+    onOpenConnectionPortal: () -> Unit = {},
+    onOpenDuoWallet: () -> Unit = {},
+    onOpenConsentCentre: () -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
+    LazyColumn(
+        modifier = modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Text("You · Identity & Control", style = MaterialTheme.typography.headlineSmall)
+        }
+        item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Verification Status (Strictly Separate)", style = MaterialTheme.typography.titleMedium)
+                    Text("Age 18+: Pending · Identity: Optional · Photo: Optional", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Connection Portal", style = MaterialTheme.typography.titleMedium)
+                    Text("Mutual-consent ranks · Material progression · Breakup archive", style = MaterialTheme.typography.bodySmall)
+                    Button(onClick = onOpenConnectionPortal) { Text("Open Connection Portal") }
+                }
+            }
+        }
+        item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("DUO WALLET", style = MaterialTheme.typography.titleMedium)
+                    Text("Exact-decimal splits · Gifts strictly separate from debt", style = MaterialTheme.typography.bodySmall)
+                    Button(onClick = onOpenDuoWallet) { Text("Open DUO WALLET") }
+                }
+            }
+        }
+        item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Consent Centre, AI & DSAR Vault", style = MaterialTheme.typography.titleMedium)
+                    Text("All AI/Location opt-ins default OFF · Export ZIP & Tombstone deletion ready", style = MaterialTheme.typography.bodySmall)
+                    Button(onClick = onOpenConsentCentre) { Text("Open Consent Centre") }
+                }
+            }
+        }
+    }
+}

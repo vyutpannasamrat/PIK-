@@ -1,0 +1,20 @@
+# Gradle & Android build artifacts
+*.iml
+.gradle/
+build/
+**/build/
+local.properties
+.cxx/
+captures/
+
+# IDE
+.idea/
+*.hprof
+
+# Secrets, Keystores & Environment
+*.jks
+*.keystore
+.env
+.env.*
+!.env.example
+google-services.json
