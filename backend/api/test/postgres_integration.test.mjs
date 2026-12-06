@@ -131,7 +131,7 @@ test("PostgreSQL SQL adapter executes BEGIN/COMMIT/ROLLBACK, schema validation, 
   );
 
   // Migration execution & rollback SQL parsing
-  const migrationsDir = path.resolve(process.cwd(), "backend/supabase/migrations");
+  const migrationsDir = path.resolve(import.meta.dirname, "../../supabase/migrations");
   const applied = await repo.pgAdapter.applyMigrations(migrationsDir);
   assert.ok(applied.includes("0010_runtime_domain_tables.sql"));
   const rolledBack = await repo.pgAdapter.rollbackMigration(
@@ -299,7 +299,7 @@ test(
     const pool = new Pool({ connectionString: process.env.DATABASE_URL });
     try {
       const repo = createPersistenceRepository({ env: { PIK_ENV: "production", DATABASE_URL: process.env.DATABASE_URL }, sqlClient: pool });
-      const migrationsDir = path.resolve(process.cwd(), "backend/supabase/migrations");
+      const migrationsDir = path.resolve(import.meta.dirname, "../../supabase/migrations");
       const upSql = fs.readFileSync(path.join(migrationsDir, "0010_runtime_domain_tables.sql"), "utf8");
       const downSql = fs.readFileSync(path.join(migrationsDir, "0010_runtime_domain_tables_rollback.sql"), "utf8");
       await repo.withTransaction(async (client) => {
