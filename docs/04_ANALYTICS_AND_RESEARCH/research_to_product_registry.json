@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "engine": "PIK Research-to-Product Engine",
   "adr_compliance": ["ADR-039", "ADR-040"],
   "records": [
@@ -15,7 +15,7 @@
       "user_benefit": "Voluntary non-intimate conversation prompts and clarification cues.",
       "implementation": {
         "math_method": "Explicit user-selected context tags",
-        "code": ["RelationshipAnalyticsEngine.kt"],
+        "code": ["feature/intelligence/src/main/kotlin/com/pik/feature/intelligence/RelationshipAnalyticsEngine.kt"],
         "consent_scope": "ANALYTICS_INSIGHTS"
       },
       "validation": "EXP-0003 user-reported clarity and comfort vs. baseline.",
@@ -34,7 +34,10 @@
       "user_benefit": "Dedicated Friends discovery mode, shared activity prompts, and reconnection milestones.",
       "implementation": {
         "math_method": "MOD-0003, MOD-0004",
-        "code": ["DiscoveryPolicyFilter.kt", "SocialCirclePrivacyGuard.kt"],
+        "code": [
+          "feature/discovery/src/main/kotlin/com/pik/feature/discovery/DiscoveryPolicyFilter.kt",
+          "feature/social/src/main/kotlin/com/pik/feature/social/SocialCirclePrivacyGuard.kt"
+        ],
         "consent_scope": "NONE"
       },
       "validation": "EXP-0003 offline activity and reconnection opt-in rates.",
@@ -53,7 +56,10 @@
       "user_benefit": "User-paced goals and habits with zero shaming streaks.",
       "implementation": {
         "math_method": "Non-punitive milestone state",
-        "code": ["SoloModeHabitTracker.kt", "MilestoneAchievementEvaluator.kt"],
+        "code": [
+          "feature/selfcare/src/main/kotlin/com/pik/feature/selfcare/SoloModeHabitTracker.kt",
+          "feature/achievements/src/main/kotlin/com/pik/feature/achievements/MilestoneAchievementEvaluator.kt"
+        ],
         "consent_scope": "NONE"
       },
       "validation": "Zero punitive streak logic; voluntary retention benchmarking.",
@@ -72,12 +78,15 @@
       "user_benefit": "Turn voluntary promises into timezone-aware actionable plans in Promise Garden.",
       "implementation": {
         "math_method": "Timezone-aware recurrence rules",
-        "code": ["PromiseRecurrenceCalculator.kt", "promises.mjs"],
+        "code": [
+          "feature/promises/src/main/kotlin/com/pik/feature/promises/PromiseRecurrenceCalculator.kt",
+          "backend/api/src/promises.mjs"
+        ],
         "consent_scope": "NONE"
       },
-      "validation": "Unit and API tests pass (promises.mjs); completion vs. fatigue in staging.",
+      "validation": "Node API tests pass (promises.mjs); Kotlin unit tests pending Android CI.",
       "missing_evidence": "Indian dyadic promise-completion RCT.",
-      "status": "implemented_unverified"
+      "status": "verified_backend_unverified_android"
     },
     {
       "research_id": "PIK-PSY-0005",
@@ -85,17 +94,17 @@
       "sources": ["SRC-0038", "SRC-0040"],
       "evidence_tier": "Established",
       "evidence": "High element interactivity and extraneous load degrade task comprehension and completion.",
-      "limitations": "Optimal chunking varies by user familiarity.",
+      "limitations": "Optimal chunking varies by user familiarity. Current AdaptiveQuestionnaireEngine uses foundational unseen-first heuristics, not full IRT/CAT.",
       "pik_features": ["F-04", "F-06"],
       "everyday_experience": "Understand yourself",
       "user_benefit": "Chunked adaptive questionnaires instead of 200-question onboarding walls.",
       "implementation": {
-        "math_method": "MOD-0001 (fatigue penalty delta*F_i)",
-        "code": ["AdaptiveQuestionnaireEngine.kt"],
+        "math_method": "MOD-0001 (foundational heuristic; full IRT/CAT staged)",
+        "code": ["feature/profile/src/main/kotlin/com/pik/feature/profile/AdaptiveQuestionnaireEngine.kt"],
         "consent_scope": "NONE"
       },
       "validation": "Onboarding completion and drop-off telemetry.",
-      "missing_evidence": "A/B batch-size testing in staging.",
+      "missing_evidence": "Full MOD-0001 scoring & A/B batch-size testing in staging.",
       "status": "implemented_unverified"
     },
     {
@@ -110,7 +119,7 @@
       "user_benefit": "No popularity leaderboards; message balance shown privately only to less-active participant.",
       "implementation": {
         "math_method": "MOD-0005",
-        "code": ["RelationshipAnalyticsEngine.kt"],
+        "code": ["feature/intelligence/src/main/kotlin/com/pik/feature/intelligence/RelationshipAnalyticsEngine.kt"],
         "consent_scope": "ANALYTICS_INSIGHTS"
       },
       "validation": "RelationshipAnalyticsEngineTest verifies private-only balance hint.",
@@ -129,7 +138,7 @@
       "user_benefit": "Flexible cues without arbitrary streak-break penalties.",
       "implementation": {
         "math_method": "Flexible reminder cadence",
-        "code": ["SoloModeHabitTracker.kt"],
+        "code": ["feature/selfcare/src/main/kotlin/com/pik/feature/selfcare/SoloModeHabitTracker.kt"],
         "consent_scope": "NONE"
       },
       "validation": "Compare flexible vs. fixed cues in internal testing.",
@@ -148,7 +157,10 @@
       "user_benefit": "Sensitivity-aware question sequencing and playful discovery experiences.",
       "implementation": {
         "math_method": "MOD-0001 (sensitivity cost lambda*S_i)",
-        "code": ["AdaptiveQuestionnaireEngine.kt", "ExperienceEcosystemModels.kt"],
+        "code": [
+          "feature/profile/src/main/kotlin/com/pik/feature/profile/AdaptiveQuestionnaireEngine.kt",
+          "feature/recommendations/src/main/kotlin/com/pik/feature/recommendations/ExperienceEcosystemModels.kt"
+        ],
         "consent_scope": "NONE"
       },
       "validation": "Track question skip rates by sensitivity tier.",
@@ -167,7 +179,7 @@
       "user_benefit": "Respect user language/tone preferences and block unreliable chat-emotion classifiers.",
       "implementation": {
         "math_method": "No chat-emotion ML; explicit user language settings",
-        "code": ["ChatThreadScreen.kt"],
+        "code": ["feature/chat/src/main/kotlin/com/pik/feature/chat/ChatThreadScreen.kt"],
         "consent_scope": "NONE"
       },
       "validation": "Zero Hinglish emotion classifiers in codebase.",
@@ -180,17 +192,20 @@
       "sources": ["SRC-0058", "SRC-0059", "SRC-0061", "SRC-0062"],
       "evidence_tier": "Established",
       "evidence": "Homophily drives >50% of apparent contagion; weak ties bridge disconnected communities.",
-      "limitations": "Observational confounding; network centrality does not measure human worth.",
+      "limitations": "Observational confounding; PikPulseRanker currently uses a foundational UCB exploration bonus without per-surface calibration.",
       "pik_features": ["F-07", "F-09", "F-13", "F-21"],
       "everyday_experience": "Build friendships",
       "user_benefit": "Cross-profession and cross-circle discovery alongside shared-interest matching.",
       "implementation": {
-        "math_method": "MOD-0010 (UCB exploration bonus)",
-        "code": ["PikPulseRanker.kt", "DiscoveryPolicyFilter.kt"],
+        "math_method": "MOD-0010 (foundational UCB scaffold; per-surface calibration pending)",
+        "code": [
+          "feature/recommendations/src/main/kotlin/com/pik/feature/recommendations/PikPulseRanker.kt",
+          "feature/discovery/src/main/kotlin/com/pik/feature/discovery/DiscoveryPolicyFilter.kt"
+        ],
         "consent_scope": "ANALYTICS_INSIGHTS"
       },
       "validation": "PikPulseRankerTest verifies pre-rank safety gate and diversity.",
-      "missing_evidence": "Agent-based fairness simulation before live rollout.",
+      "missing_evidence": "Per-surface calibration & agent-based fairness simulation.",
       "status": "implemented_unverified"
     },
     {
@@ -205,7 +220,11 @@
       "user_benefit": "Gifts recorded in Gift Memory never convert into DUO WALLET debt or breakup obligations.",
       "implementation": {
         "math_method": "Exact BigDecimal double-entry ledger separation",
-        "code": ["GiftMemoryPolicy.kt", "FinancialLedgerEngine.kt", "finance.mjs"],
+        "code": [
+          "feature/gifts/src/main/kotlin/com/pik/feature/gifts/GiftMemoryPolicy.kt",
+          "feature/expenses/src/main/kotlin/com/pik/feature/expenses/FinancialLedgerEngine.kt",
+          "backend/api/src/finance.mjs"
+        ],
         "consent_scope": "NONE"
       },
       "validation": "Verified in api.test.mjs (giftsExcludedFromDebt: true).",
@@ -224,7 +243,10 @@
       "user_benefit": "Four separate profile metrics, temporal preference updates (no lie detector), and honest uncertainty.",
       "implementation": {
         "math_method": "MOD-0002, MOD-0004, MOD-0007, DIF/CFA",
-        "code": ["DiscoveryPolicyFilter.kt", "RelationshipAnalyticsEngine.kt"],
+        "code": [
+          "feature/discovery/src/main/kotlin/com/pik/feature/discovery/DiscoveryPolicyFilter.kt",
+          "feature/intelligence/src/main/kotlin/com/pik/feature/intelligence/RelationshipAnalyticsEngine.kt"
+        ],
         "consent_scope": "ANALYTICS_INSIGHTS"
       },
       "validation": "Unit tests enforce hard intent gates and missing data != incompatibility.",

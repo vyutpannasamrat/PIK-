@@ -13,7 +13,18 @@
       "evidence_classification": "Strong with boundary conditions",
       "pik_relevance": "Profile / Intelligence (non-diagnostic)",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0003",
+        "APP-0017"
+      ],
+      "mapped_feature_ids": [
+        "F-07",
+        "F-14"
+      ],
+      "application_assessment": "RESEARCH_CONTEXT_WITH_BOUNDARIES: Informs compatibility bounds & longitudinal guardrails."
     },
     {
       "source_id": "SRC-0002",
@@ -26,7 +37,17 @@
       "evidence_classification": "Strong with boundary conditions",
       "pik_relevance": "Guardrail against clinical inference",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0022"
+      ],
+      "mapped_feature_ids": [
+        "F-14",
+        "F-16"
+      ],
+      "application_assessment": "GUARDRAIL_OR_REJECTION_BASIS: Establishes boundary preventing unsafe/unscientific feature."
     },
     {
       "source_id": "SRC-0003",
@@ -39,7 +60,18 @@
       "evidence_classification": "Moderate / Established mechanism",
       "pik_relevance": "Conversation prompts, reflection",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0003",
+        "APP-0017"
+      ],
+      "mapped_feature_ids": [
+        "F-07",
+        "F-14"
+      ],
+      "application_assessment": "RESEARCH_CONTEXT_WITH_BOUNDARIES: Informs compatibility bounds & longitudinal guardrails."
     },
     {
       "source_id": "SRC-0004",
@@ -52,7 +84,18 @@
       "evidence_classification": "Strong with boundary conditions",
       "pik_relevance": "Connection Intelligence",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0003",
+        "APP-0017"
+      ],
+      "mapped_feature_ids": [
+        "F-07",
+        "F-14"
+      ],
+      "application_assessment": "RESEARCH_CONTEXT_WITH_BOUNDARIES: Informs compatibility bounds & longitudinal guardrails."
     },
     {
       "source_id": "SRC-0005",
@@ -65,7 +108,18 @@
       "evidence_classification": "Established",
       "pik_relevance": "Compatibility Engine (avoid over-weighting similarity)",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0003",
+        "APP-0017"
+      ],
+      "mapped_feature_ids": [
+        "F-07",
+        "F-14"
+      ],
+      "application_assessment": "RESEARCH_CONTEXT_WITH_BOUNDARIES: Informs compatibility bounds & longitudinal guardrails."
     },
     {
       "source_id": "SRC-0006",
@@ -78,7 +132,18 @@
       "evidence_classification": "Mixed / Context-dependent",
       "pik_relevance": "Compatibility Engine",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0003",
+        "APP-0017"
+      ],
+      "mapped_feature_ids": [
+        "F-07",
+        "F-14"
+      ],
+      "application_assessment": "RESEARCH_CONTEXT_WITH_BOUNDARIES: Informs compatibility bounds & longitudinal guardrails."
     },
     {
       "source_id": "SRC-0007",
@@ -91,7 +156,20 @@
       "evidence_classification": "Established",
       "pik_relevance": "Relationship reflection (never financial debt)",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0006",
+        "APP-0012",
+        "APP-0013"
+      ],
+      "mapped_feature_ids": [
+        "F-08",
+        "F-14",
+        "F-22"
+      ],
+      "application_assessment": "SPECIFIED_FOUNDATION: Informs voluntary conversation reflection, language UX, and privacy boundaries."
     },
     {
       "source_id": "SRC-0008",
@@ -104,7 +182,19 @@
       "evidence_classification": "Moderate",
       "pik_relevance": "First-class Friendship mode",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0007",
+        "APP-0010"
+      ],
+      "mapped_feature_ids": [
+        "F-07",
+        "F-09",
+        "F-21"
+      ],
+      "application_assessment": "SPECIFIED_FOUNDATION: Informs Friends mode, Social Circle, and discovery diversity."
     },
     {
       "source_id": "SRC-0009",
@@ -117,7 +207,18 @@
       "evidence_classification": "Established",
       "pik_relevance": "Prevents deterministic compatibility predictions",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0003",
+        "APP-0017"
+      ],
+      "mapped_feature_ids": [
+        "F-07",
+        "F-14"
+      ],
+      "application_assessment": "RESEARCH_CONTEXT_WITH_BOUNDARIES: Informs compatibility bounds & longitudinal guardrails."
     },
     {
       "source_id": "SRC-0010",
@@ -130,7 +231,18 @@
       "evidence_classification": "Established",
       "pik_relevance": "Connection Intelligence (research/aggregate)",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0003",
+        "APP-0017"
+      ],
+      "mapped_feature_ids": [
+        "F-07",
+        "F-14"
+      ],
+      "application_assessment": "RESEARCH_CONTEXT_WITH_BOUNDARIES: Informs compatibility bounds & longitudinal guardrails."
     },
     {
       "source_id": "SRC-0011",
@@ -143,7 +255,17 @@
       "evidence_classification": "Context-dependent",
       "pik_relevance": "Guardrail against chat-log labelling",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0021"
+      ],
+      "mapped_feature_ids": [
+        "F-14",
+        "F-16"
+      ],
+      "application_assessment": "GUARDRAIL_OR_REJECTION_BASIS: Establishes boundary preventing unsafe/unscientific feature."
     },
     {
       "source_id": "SRC-0012",
@@ -156,7 +278,18 @@
       "evidence_classification": "Established",
       "pik_relevance": "Adaptive Question Engine / Vibe Check",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0001",
+        "APP-0008"
+      ],
+      "mapped_feature_ids": [
+        "F-06",
+        "F-19"
+      ],
+      "application_assessment": "SPECIFIED_FOUNDATION: Informs Adaptive Questionnaire pacing and curiosity experiences."
     },
     {
       "source_id": "SRC-0013",
@@ -169,7 +302,17 @@
       "evidence_classification": "Moderate (needs broader regional replication)",
       "pik_relevance": "Profile Intelligence (India)",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0001",
+        "APP-0016"
+      ],
+      "mapped_feature_ids": [
+        "F-06"
+      ],
+      "application_assessment": "REQUIRES_MORE_EVIDENCE_OR_LICENSE: Informs psychometric invariance (GAP-003) and IPIP vs HEXACO (GAP-001)."
     },
     {
       "source_id": "SRC-0014",
@@ -182,7 +325,17 @@
       "evidence_classification": "Moderate",
       "pik_relevance": "Relationship preferences (India)",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0001",
+        "APP-0016"
+      ],
+      "mapped_feature_ids": [
+        "F-06"
+      ],
+      "application_assessment": "REQUIRES_MORE_EVIDENCE_OR_LICENSE: Informs psychometric invariance (GAP-003) and IPIP vs HEXACO (GAP-001)."
     },
     {
       "source_id": "SRC-0015",
@@ -195,7 +348,17 @@
       "evidence_classification": "Context-dependent",
       "pik_relevance": "Requires measurement invariance testing",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0001",
+        "APP-0016"
+      ],
+      "mapped_feature_ids": [
+        "F-06"
+      ],
+      "application_assessment": "REQUIRES_MORE_EVIDENCE_OR_LICENSE: Informs psychometric invariance (GAP-003) and IPIP vs HEXACO (GAP-001)."
     },
     {
       "source_id": "SRC-0016",
@@ -208,7 +371,19 @@
       "evidence_classification": "Moderate",
       "pik_relevance": "Friendship progression & activity prompts",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0007",
+        "APP-0010"
+      ],
+      "mapped_feature_ids": [
+        "F-07",
+        "F-09",
+        "F-21"
+      ],
+      "application_assessment": "SPECIFIED_FOUNDATION: Informs Friends mode, Social Circle, and discovery diversity."
     },
     {
       "source_id": "SRC-0017",
@@ -221,7 +396,18 @@
       "evidence_classification": "Context-dependent",
       "pik_relevance": "Separate Friends / Dating / Casual modes",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0003",
+        "APP-0017"
+      ],
+      "mapped_feature_ids": [
+        "F-07",
+        "F-14"
+      ],
+      "application_assessment": "RESEARCH_CONTEXT_WITH_BOUNDARIES: Informs compatibility bounds & longitudinal guardrails."
     },
     {
       "source_id": "SRC-0018",
@@ -234,7 +420,18 @@
       "evidence_classification": "Established",
       "pik_relevance": "Baseline open personality pool",
       "licensing_status": "PUBLIC_DOMAIN",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0001",
+        "APP-0008"
+      ],
+      "mapped_feature_ids": [
+        "F-06",
+        "F-19"
+      ],
+      "application_assessment": "SPECIFIED_FOUNDATION: Informs Adaptive Questionnaire pacing and curiosity experiences."
     },
     {
       "source_id": "SRC-0019",
@@ -247,7 +444,17 @@
       "evidence_classification": "Established",
       "pik_relevance": "`GAP-001` Licensing Blocker",
       "licensing_status": "RESTRICTED_COMMERCIAL_LICENSE_REQUIRED",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0001",
+        "APP-0016"
+      ],
+      "mapped_feature_ids": [
+        "F-06"
+      ],
+      "application_assessment": "REQUIRES_MORE_EVIDENCE_OR_LICENSE: Informs psychometric invariance (GAP-003) and IPIP vs HEXACO (GAP-001)."
     },
     {
       "source_id": "SRC-0020",
@@ -260,7 +467,17 @@
       "evidence_classification": "Established (Law)",
       "pik_relevance": "`GAP-002` 18+ Age Gate architecture",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0011"
+      ],
+      "mapped_feature_ids": [
+        "F-05",
+        "F-29"
+      ],
+      "application_assessment": "REGULATORY_GATE: Verifiable 18+ age assurance under DPDP Rule 10 (vendor BLOCKED)."
     },
     {
       "source_id": "SRC-0021",
@@ -273,7 +490,18 @@
       "evidence_classification": "Strong with boundary conditions",
       "pik_relevance": "Blocks private-chat emotion classifiers",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0012",
+        "APP-0020"
+      ],
+      "mapped_feature_ids": [
+        "F-08",
+        "F-22"
+      ],
+      "application_assessment": "GUARDRAIL_OR_REJECTION_BASIS: Establishes boundary preventing unsafe/unscientific feature."
     },
     {
       "source_id": "SRC-0022",
@@ -286,7 +514,16 @@
       "evidence_classification": "Established",
       "pik_relevance": "Validates Gifts != Debt ledger rule",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0004"
+      ],
+      "mapped_feature_ids": [
+        "F-12"
+      ],
+      "application_assessment": "DIRECT_SPECIFICATION: Enforces GiftMemory != DUO WALLET debt separation."
     },
     {
       "source_id": "SRC-0023",
@@ -299,7 +536,18 @@
       "evidence_classification": "Established",
       "pik_relevance": "Profile Intelligence facets",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0003",
+        "APP-0017"
+      ],
+      "mapped_feature_ids": [
+        "F-07",
+        "F-14"
+      ],
+      "application_assessment": "RESEARCH_CONTEXT_WITH_BOUNDARIES: Informs compatibility bounds & longitudinal guardrails."
     },
     {
       "source_id": "SRC-0024",
@@ -312,7 +560,18 @@
       "evidence_classification": "Established",
       "pik_relevance": "Theoretical comparison (do not hybridize with BFI)",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0003",
+        "APP-0017"
+      ],
+      "mapped_feature_ids": [
+        "F-07",
+        "F-14"
+      ],
+      "application_assessment": "RESEARCH_CONTEXT_WITH_BOUNDARIES: Informs compatibility bounds & longitudinal guardrails."
     },
     {
       "source_id": "SRC-0025",
@@ -325,7 +584,18 @@
       "evidence_classification": "Established",
       "pik_relevance": "Versioned assessments; avoid premature trait-change claims",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0003",
+        "APP-0017"
+      ],
+      "mapped_feature_ids": [
+        "F-07",
+        "F-14"
+      ],
+      "application_assessment": "RESEARCH_CONTEXT_WITH_BOUNDARIES: Informs compatibility bounds & longitudinal guardrails."
     },
     {
       "source_id": "SRC-0026",
@@ -338,7 +608,17 @@
       "evidence_classification": "Strong with boundary conditions",
       "pik_relevance": "Enforces 10-step regional validation",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0001",
+        "APP-0016"
+      ],
+      "mapped_feature_ids": [
+        "F-06"
+      ],
+      "application_assessment": "REQUIRES_MORE_EVIDENCE_OR_LICENSE: Informs psychometric invariance (GAP-003) and IPIP vs HEXACO (GAP-001)."
     },
     {
       "source_id": "SRC-0027",
@@ -351,7 +631,18 @@
       "evidence_classification": "Established",
       "pik_relevance": "Relationship Growth / Connection Repair",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0009",
+        "APP-0014"
+      ],
+      "mapped_feature_ids": [
+        "F-11",
+        "F-14"
+      ],
+      "application_assessment": "SPECIFIED_FOUNDATION: Informs Connection Portal, repair workflows, and trust reflections."
     },
     {
       "source_id": "SRC-0028",
@@ -364,7 +655,16 @@
       "evidence_classification": "Established",
       "pik_relevance": "Autonomy-preserving UX (no shaming streaks)",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0005"
+      ],
+      "mapped_feature_ids": [
+        "F-15"
+      ],
+      "application_assessment": "SPECIFIED_FOUNDATION: Informs Promise Garden & non-punitive Solo Mode habits."
     },
     {
       "source_id": "SRC-0029",
@@ -377,7 +677,18 @@
       "evidence_classification": "Strong with boundary conditions",
       "pik_relevance": "Distinguish loneliness vs. contact count",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0003",
+        "APP-0017"
+      ],
+      "mapped_feature_ids": [
+        "F-07",
+        "F-14"
+      ],
+      "application_assessment": "RESEARCH_CONTEXT_WITH_BOUNDARIES: Informs compatibility bounds & longitudinal guardrails."
     },
     {
       "source_id": "SRC-0030",
@@ -390,7 +701,19 @@
       "evidence_classification": "Established",
       "pik_relevance": "Supports Friendship-first & Social Circle",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0007",
+        "APP-0010"
+      ],
+      "mapped_feature_ids": [
+        "F-07",
+        "F-09",
+        "F-21"
+      ],
+      "application_assessment": "SPECIFIED_FOUNDATION: Informs Friends mode, Social Circle, and discovery diversity."
     },
     {
       "source_id": "SRC-0031",
@@ -403,7 +726,18 @@
       "evidence_classification": "Strong with boundary conditions",
       "pik_relevance": "Instrument selection for Trust reflections",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0009",
+        "APP-0014"
+      ],
+      "mapped_feature_ids": [
+        "F-11",
+        "F-14"
+      ],
+      "application_assessment": "SPECIFIED_FOUNDATION: Informs Connection Portal, repair workflows, and trust reflections."
     },
     {
       "source_id": "SRC-0032",
@@ -416,7 +750,18 @@
       "evidence_classification": "Context-dependent",
       "pik_relevance": "Conceptual Trust reflection framework",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0009",
+        "APP-0014"
+      ],
+      "mapped_feature_ids": [
+        "F-11",
+        "F-14"
+      ],
+      "application_assessment": "SPECIFIED_FOUNDATION: Informs Connection Portal, repair workflows, and trust reflections."
     },
     {
       "source_id": "SRC-0033",
@@ -429,7 +774,18 @@
       "evidence_classification": "Moderate",
       "pik_relevance": "Clarification prompts (never mind-reading)",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0003",
+        "APP-0017"
+      ],
+      "mapped_feature_ids": [
+        "F-07",
+        "F-14"
+      ],
+      "application_assessment": "RESEARCH_CONTEXT_WITH_BOUNDARIES: Informs compatibility bounds & longitudinal guardrails."
     },
     {
       "source_id": "SRC-0034",
@@ -442,7 +798,20 @@
       "evidence_classification": "Moderate",
       "pik_relevance": "Communication & repair guidance",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0006",
+        "APP-0012",
+        "APP-0013"
+      ],
+      "mapped_feature_ids": [
+        "F-08",
+        "F-14",
+        "F-22"
+      ],
+      "application_assessment": "SPECIFIED_FOUNDATION: Informs voluntary conversation reflection, language UX, and privacy boundaries."
     },
     {
       "source_id": "SRC-0035",
@@ -455,7 +824,16 @@
       "evidence_classification": "Established",
       "pik_relevance": "Commitments, Promises & Solo Mode",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0005"
+      ],
+      "mapped_feature_ids": [
+        "F-15"
+      ],
+      "application_assessment": "SPECIFIED_FOUNDATION: Informs Promise Garden & non-punitive Solo Mode habits."
     },
     {
       "source_id": "SRC-0036",
@@ -468,7 +846,18 @@
       "evidence_classification": "Moderate",
       "pik_relevance": "Profile & Compatibility boundaries",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0003",
+        "APP-0017"
+      ],
+      "mapped_feature_ids": [
+        "F-07",
+        "F-14"
+      ],
+      "application_assessment": "RESEARCH_CONTEXT_WITH_BOUNDARIES: Informs compatibility bounds & longitudinal guardrails."
     },
     {
       "source_id": "SRC-0037",
@@ -481,7 +870,18 @@
       "evidence_classification": "Strong with boundary conditions",
       "pik_relevance": "Longitudinal compatibility limits",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0003",
+        "APP-0017"
+      ],
+      "mapped_feature_ids": [
+        "F-07",
+        "F-14"
+      ],
+      "application_assessment": "RESEARCH_CONTEXT_WITH_BOUNDARIES: Informs compatibility bounds & longitudinal guardrails."
     },
     {
       "source_id": "SRC-0038",
@@ -494,7 +894,18 @@
       "evidence_classification": "Established",
       "pik_relevance": "Onboarding & questionnaire chunking",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0001",
+        "APP-0008"
+      ],
+      "mapped_feature_ids": [
+        "F-06",
+        "F-19"
+      ],
+      "application_assessment": "SPECIFIED_FOUNDATION: Informs Adaptive Questionnaire pacing and curiosity experiences."
     },
     {
       "source_id": "SRC-0039",
@@ -507,7 +918,17 @@
       "evidence_classification": "Contested",
       "pik_relevance": "Prohibits \"brain-training\" intelligence claims",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0021"
+      ],
+      "mapped_feature_ids": [
+        "F-14",
+        "F-16"
+      ],
+      "application_assessment": "GUARDRAIL_OR_REJECTION_BASIS: Establishes boundary preventing unsafe/unscientific feature."
     },
     {
       "source_id": "SRC-0040",
@@ -520,7 +941,18 @@
       "evidence_classification": "Established",
       "pik_relevance": "Adaptive questionnaire & privacy UX",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0001",
+        "APP-0008"
+      ],
+      "mapped_feature_ids": [
+        "F-06",
+        "F-19"
+      ],
+      "application_assessment": "SPECIFIED_FOUNDATION: Informs Adaptive Questionnaire pacing and curiosity experiences."
     },
     {
       "source_id": "SRC-0041",
@@ -533,7 +965,18 @@
       "evidence_classification": "Established",
       "pik_relevance": "Ethical cost/split/uncertainty framing",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0003",
+        "APP-0017"
+      ],
+      "mapped_feature_ids": [
+        "F-07",
+        "F-14"
+      ],
+      "application_assessment": "RESEARCH_CONTEXT_WITH_BOUNDARIES: Informs compatibility bounds & longitudinal guardrails."
     },
     {
       "source_id": "SRC-0042",
@@ -546,7 +989,18 @@
       "evidence_classification": "Established",
       "pik_relevance": "Paginated discovery & transparent trade-offs",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0003",
+        "APP-0017"
+      ],
+      "mapped_feature_ids": [
+        "F-07",
+        "F-14"
+      ],
+      "application_assessment": "RESEARCH_CONTEXT_WITH_BOUNDARIES: Informs compatibility bounds & longitudinal guardrails."
     },
     {
       "source_id": "SRC-0043",
@@ -559,7 +1013,18 @@
       "evidence_classification": "Established",
       "pik_relevance": "Avoid public comparison/ranking",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0003",
+        "APP-0017"
+      ],
+      "mapped_feature_ids": [
+        "F-07",
+        "F-14"
+      ],
+      "application_assessment": "RESEARCH_CONTEXT_WITH_BOUNDARIES: Informs compatibility bounds & longitudinal guardrails."
     },
     {
       "source_id": "SRC-0044",
@@ -572,7 +1037,18 @@
       "evidence_classification": "Established",
       "pik_relevance": "Prohibits popularity/attractiveness leaderboards",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0006",
+        "APP-0023"
+      ],
+      "mapped_feature_ids": [
+        "F-14",
+        "F-16"
+      ],
+      "application_assessment": "GUARDRAIL_OR_REJECTION_BASIS: Establishes boundary preventing unsafe/unscientific feature."
     },
     {
       "source_id": "SRC-0045",
@@ -585,7 +1061,18 @@
       "evidence_classification": "Established",
       "pik_relevance": "Never equate match/message count with self-worth",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0003",
+        "APP-0017"
+      ],
+      "mapped_feature_ids": [
+        "F-07",
+        "F-14"
+      ],
+      "application_assessment": "RESEARCH_CONTEXT_WITH_BOUNDARIES: Informs compatibility bounds & longitudinal guardrails."
     },
     {
       "source_id": "SRC-0046",
@@ -598,7 +1085,18 @@
       "evidence_classification": "Strong with boundary conditions",
       "pik_relevance": "Curiosity-supportive adaptive questions",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0001",
+        "APP-0008"
+      ],
+      "mapped_feature_ids": [
+        "F-06",
+        "F-19"
+      ],
+      "application_assessment": "SPECIFIED_FOUNDATION: Informs Adaptive Questionnaire pacing and curiosity experiences."
     },
     {
       "source_id": "SRC-0047",
@@ -611,7 +1109,16 @@
       "evidence_classification": "Moderate",
       "pik_relevance": "Flexible habit cues without fixed-day claims",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0005"
+      ],
+      "mapped_feature_ids": [
+        "F-15"
+      ],
+      "application_assessment": "SPECIFIED_FOUNDATION: Informs Promise Garden & non-punitive Solo Mode habits."
     },
     {
       "source_id": "SRC-0048",
@@ -624,7 +1131,16 @@
       "evidence_classification": "Moderate",
       "pik_relevance": "Prohibits shaming streaks",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0005"
+      ],
+      "mapped_feature_ids": [
+        "F-15"
+      ],
+      "application_assessment": "SPECIFIED_FOUNDATION: Informs Promise Garden & non-punitive Solo Mode habits."
     },
     {
       "source_id": "SRC-0049",
@@ -637,7 +1153,18 @@
       "evidence_classification": "Moderate",
       "pik_relevance": "Adaptive question pacing & skip controls",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0001",
+        "APP-0008"
+      ],
+      "mapped_feature_ids": [
+        "F-06",
+        "F-19"
+      ],
+      "application_assessment": "SPECIFIED_FOUNDATION: Informs Adaptive Questionnaire pacing and curiosity experiences."
     },
     {
       "source_id": "SRC-0050",
@@ -650,7 +1177,19 @@
       "evidence_classification": "Established",
       "pik_relevance": "Interest/University/Professional circles",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0007",
+        "APP-0010"
+      ],
+      "mapped_feature_ids": [
+        "F-07",
+        "F-09",
+        "F-21"
+      ],
+      "application_assessment": "SPECIFIED_FOUNDATION: Informs Friends mode, Social Circle, and discovery diversity."
     },
     {
       "source_id": "SRC-0051",
@@ -663,7 +1202,19 @@
       "evidence_classification": "Strong with boundary conditions",
       "pik_relevance": "Community & group-activity design",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0007",
+        "APP-0010"
+      ],
+      "mapped_feature_ids": [
+        "F-07",
+        "F-09",
+        "F-21"
+      ],
+      "application_assessment": "SPECIFIED_FOUNDATION: Informs Friends mode, Social Circle, and discovery diversity."
     },
     {
       "source_id": "SRC-0052",
@@ -676,7 +1227,19 @@
       "evidence_classification": "Context-dependent",
       "pik_relevance": "Community onboarding",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0007",
+        "APP-0010"
+      ],
+      "mapped_feature_ids": [
+        "F-07",
+        "F-09",
+        "F-21"
+      ],
+      "application_assessment": "SPECIFIED_FOUNDATION: Informs Friends mode, Social Circle, and discovery diversity."
     },
     {
       "source_id": "SRC-0053",
@@ -689,7 +1252,18 @@
       "evidence_classification": "Established",
       "pik_relevance": "Private voting & anti-conformity UX",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0003",
+        "APP-0017"
+      ],
+      "mapped_feature_ids": [
+        "F-07",
+        "F-14"
+      ],
+      "application_assessment": "RESEARCH_CONTEXT_WITH_BOUNDARIES: Informs compatibility bounds & longitudinal guardrails."
     },
     {
       "source_id": "SRC-0054",
@@ -702,7 +1276,20 @@
       "evidence_classification": "Established",
       "pik_relevance": "Community rules & transparent stats",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0006",
+        "APP-0012",
+        "APP-0013"
+      ],
+      "mapped_feature_ids": [
+        "F-08",
+        "F-14",
+        "F-22"
+      ],
+      "application_assessment": "SPECIFIED_FOUNDATION: Informs voluntary conversation reflection, language UX, and privacy boundaries."
     },
     {
       "source_id": "SRC-0055",
@@ -715,7 +1302,16 @@
       "evidence_classification": "Moderate",
       "pik_relevance": "Ledger separation from non-financial care",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0004"
+      ],
+      "mapped_feature_ids": [
+        "F-12"
+      ],
+      "application_assessment": "DIRECT_SPECIFICATION: Enforces GiftMemory != DUO WALLET debt separation."
     },
     {
       "source_id": "SRC-0056",
@@ -728,7 +1324,18 @@
       "evidence_classification": "Established",
       "pik_relevance": "Shared goals & collaborative challenges",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0003",
+        "APP-0017"
+      ],
+      "mapped_feature_ids": [
+        "F-07",
+        "F-14"
+      ],
+      "application_assessment": "RESEARCH_CONTEXT_WITH_BOUNDARIES: Informs compatibility bounds & longitudinal guardrails."
     },
     {
       "source_id": "SRC-0057",
@@ -741,7 +1348,19 @@
       "evidence_classification": "Established (lab context)",
       "pik_relevance": "Do not penalize unequal friendship effort",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0007",
+        "APP-0010"
+      ],
+      "mapped_feature_ids": [
+        "F-07",
+        "F-09",
+        "F-21"
+      ],
+      "application_assessment": "SPECIFIED_FOUNDATION: Informs Friends mode, Social Circle, and discovery diversity."
     },
     {
       "source_id": "SRC-0058",
@@ -754,7 +1373,19 @@
       "evidence_classification": "Established",
       "pik_relevance": "Balance shared-interest & diverse discovery",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0007",
+        "APP-0010"
+      ],
+      "mapped_feature_ids": [
+        "F-07",
+        "F-09",
+        "F-21"
+      ],
+      "application_assessment": "SPECIFIED_FOUNDATION: Informs Friends mode, Social Circle, and discovery diversity."
     },
     {
       "source_id": "SRC-0059",
@@ -767,7 +1398,19 @@
       "evidence_classification": "Established",
       "pik_relevance": "Cross-community discovery",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0007",
+        "APP-0010"
+      ],
+      "mapped_feature_ids": [
+        "F-07",
+        "F-09",
+        "F-21"
+      ],
+      "application_assessment": "SPECIFIED_FOUNDATION: Informs Friends mode, Social Circle, and discovery diversity."
     },
     {
       "source_id": "SRC-0060",
@@ -780,7 +1423,19 @@
       "evidence_classification": "Strong with boundary conditions",
       "pik_relevance": "Friendship & community support",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0007",
+        "APP-0010"
+      ],
+      "mapped_feature_ids": [
+        "F-07",
+        "F-09",
+        "F-21"
+      ],
+      "application_assessment": "SPECIFIED_FOUNDATION: Informs Friends mode, Social Circle, and discovery diversity."
     },
     {
       "source_id": "SRC-0061",
@@ -793,7 +1448,19 @@
       "evidence_classification": "Established",
       "pik_relevance": "Multiplex graph & private community discovery",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0007",
+        "APP-0010"
+      ],
+      "mapped_feature_ids": [
+        "F-07",
+        "F-09",
+        "F-21"
+      ],
+      "application_assessment": "SPECIFIED_FOUNDATION: Informs Friends mode, Social Circle, and discovery diversity."
     },
     {
       "source_id": "SRC-0062",
@@ -806,7 +1473,19 @@
       "evidence_classification": "Strong with boundary conditions",
       "pik_relevance": "Referral tracking without causal overclaims",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0007",
+        "APP-0010"
+      ],
+      "mapped_feature_ids": [
+        "F-07",
+        "F-09",
+        "F-21"
+      ],
+      "application_assessment": "SPECIFIED_FOUNDATION: Informs Friends mode, Social Circle, and discovery diversity."
     },
     {
       "source_id": "SRC-0063",
@@ -819,7 +1498,20 @@
       "evidence_classification": "Established",
       "pik_relevance": "Dissent-safe community design",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0006",
+        "APP-0012",
+        "APP-0013"
+      ],
+      "mapped_feature_ids": [
+        "F-08",
+        "F-14",
+        "F-22"
+      ],
+      "application_assessment": "SPECIFIED_FOUNDATION: Informs voluntary conversation reflection, language UX, and privacy boundaries."
     },
     {
       "source_id": "SRC-0064",
@@ -832,7 +1524,20 @@
       "evidence_classification": "Established",
       "pik_relevance": "Intent labels & style preferences",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0006",
+        "APP-0012",
+        "APP-0013"
+      ],
+      "mapped_feature_ids": [
+        "F-08",
+        "F-14",
+        "F-22"
+      ],
+      "application_assessment": "SPECIFIED_FOUNDATION: Informs voluntary conversation reflection, language UX, and privacy boundaries."
     },
     {
       "source_id": "SRC-0065",
@@ -845,7 +1550,20 @@
       "evidence_classification": "Established",
       "pik_relevance": "Optional disclosure pacing",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0006",
+        "APP-0012",
+        "APP-0013"
+      ],
+      "mapped_feature_ids": [
+        "F-08",
+        "F-14",
+        "F-22"
+      ],
+      "application_assessment": "SPECIFIED_FOUNDATION: Informs voluntary conversation reflection, language UX, and privacy boundaries."
     },
     {
       "source_id": "SRC-0066",
@@ -858,7 +1576,20 @@
       "evidence_classification": "Context-dependent",
       "pik_relevance": "Never pressure sensitive disclosure",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0006",
+        "APP-0012",
+        "APP-0013"
+      ],
+      "mapped_feature_ids": [
+        "F-08",
+        "F-14",
+        "F-22"
+      ],
+      "application_assessment": "SPECIFIED_FOUNDATION: Informs voluntary conversation reflection, language UX, and privacy boundaries."
     },
     {
       "source_id": "SRC-0067",
@@ -871,7 +1602,20 @@
       "evidence_classification": "Established",
       "pik_relevance": "Conversation Rescue non-intimate prompts",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0006",
+        "APP-0012",
+        "APP-0013"
+      ],
+      "mapped_feature_ids": [
+        "F-08",
+        "F-14",
+        "F-22"
+      ],
+      "application_assessment": "SPECIFIED_FOUNDATION: Informs voluntary conversation reflection, language UX, and privacy boundaries."
     },
     {
       "source_id": "SRC-0068",
@@ -884,7 +1628,18 @@
       "evidence_classification": "Established",
       "pik_relevance": "Authentic profiles & pacing safeguards",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0003",
+        "APP-0017"
+      ],
+      "mapped_feature_ids": [
+        "F-07",
+        "F-14"
+      ],
+      "application_assessment": "RESEARCH_CONTEXT_WITH_BOUNDARIES: Informs compatibility bounds & longitudinal guardrails."
     },
     {
       "source_id": "SRC-0069",
@@ -897,7 +1652,20 @@
       "evidence_classification": "Established",
       "pik_relevance": "Language, tone & accessibility preferences",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0006",
+        "APP-0012",
+        "APP-0013"
+      ],
+      "mapped_feature_ids": [
+        "F-08",
+        "F-14",
+        "F-22"
+      ],
+      "application_assessment": "SPECIFIED_FOUNDATION: Informs voluntary conversation reflection, language UX, and privacy boundaries."
     },
     {
       "source_id": "SRC-0070",
@@ -910,7 +1678,20 @@
       "evidence_classification": "Context-dependent",
       "pik_relevance": "Reactions are UI actions, not diagnostics",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0006",
+        "APP-0012",
+        "APP-0013"
+      ],
+      "mapped_feature_ids": [
+        "F-08",
+        "F-14",
+        "F-22"
+      ],
+      "application_assessment": "SPECIFIED_FOUNDATION: Informs voluntary conversation reflection, language UX, and privacy boundaries."
     },
     {
       "source_id": "SRC-0071",
@@ -923,7 +1704,18 @@
       "evidence_classification": "Strong with boundary conditions",
       "pik_relevance": "Preserve original text; optional translation",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0003",
+        "APP-0017"
+      ],
+      "mapped_feature_ids": [
+        "F-07",
+        "F-14"
+      ],
+      "application_assessment": "RESEARCH_CONTEXT_WITH_BOUNDARIES: Informs compatibility bounds & longitudinal guardrails."
     },
     {
       "source_id": "SRC-0072",
@@ -936,7 +1728,20 @@
       "evidence_classification": "Established",
       "pik_relevance": "Co-owned media & AI consent isolation",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0006",
+        "APP-0012",
+        "APP-0013"
+      ],
+      "mapped_feature_ids": [
+        "F-08",
+        "F-14",
+        "F-22"
+      ],
+      "application_assessment": "SPECIFIED_FOUNDATION: Informs voluntary conversation reflection, language UX, and privacy boundaries."
     },
     {
       "source_id": "SRC-0073",
@@ -949,7 +1754,20 @@
       "evidence_classification": "Established",
       "pik_relevance": "Transparent privacy & AI access controls",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0006",
+        "APP-0012",
+        "APP-0013"
+      ],
+      "mapped_feature_ids": [
+        "F-08",
+        "F-14",
+        "F-22"
+      ],
+      "application_assessment": "SPECIFIED_FOUNDATION: Informs voluntary conversation reflection, language UX, and privacy boundaries."
     },
     {
       "source_id": "SRC-0074",
@@ -962,7 +1780,19 @@
       "evidence_classification": "Moderate",
       "pik_relevance": "Voluntary Connection Repair (no forced forgiveness)",
       "licensing_status": "ACADEMIC_CITATION_ONLY_REQUIRES_INSTRUMENT_CHECK",
-      "extraction_status": "EXTRACTED_INDIVIDUALLY"
+      "extraction_status": "BIBLIOGRAPHIC_SUMMARY_EXTRACTED",
+      "doi_or_url": "REQUIRES_DIRECT_DOI_RESOLUTION",
+      "verification_depth": "CATALOGUE_SUMMARY_ONLY",
+      "mapped_application_ids": [
+        "APP-0009",
+        "APP-0014"
+      ],
+      "mapped_feature_ids": [
+        "F-11",
+        "F-14"
+      ],
+      "application_assessment": "SPECIFIED_FOUNDATION: Informs Connection Portal, repair workflows, and trust reflections."
     }
-  ]
+  ],
+  "verification_policy": "Honest extraction tiers: CATALOGUE_SUMMARY_ONLY | ABSTRACT_REVIEWED | FULL_TEXT_VERIFIED"
 }

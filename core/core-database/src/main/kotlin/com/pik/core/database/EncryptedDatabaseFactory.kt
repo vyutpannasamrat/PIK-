@@ -23,7 +23,7 @@ object EncryptedDatabaseFactory {
             Room.databaseBuilder(context.applicationContext, PikDatabase::class.java, DB_NAME)
                 .openHelperFactory(factory)
                 .addMigrations(PikDatabaseMigrations.MIGRATION_1_2)
-                .fallbackToDestructiveMigration(false)
+                // Room 2.6.1: omitting fallbackToDestructiveMigration() preserves user data non-destructively.
                 .build()
         } finally {
             passphrase.fill(0)

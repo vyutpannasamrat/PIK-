@@ -4,19 +4,22 @@
 
 ---
 
-## Live Programme Dashboard (Section 10)
+## Live Programme Dashboard (Section 10 — Reconciled Counts)
+
+> **Counting Rule:** Primary research records (`82`) = `74` bibliographic source entries (`SRC-0001`–`0074`) + `5` external market/social surveys (`SUR-0001`–`0005`) + `3` planned internal experiments (`EXP-0001`–`0003`). External dataset repositories (`7`: `REPO-01`–`REPO-07`) are tracked separately (`NOT_AUDITED` for commercial licenses).
+> **Extraction Depth Honesty:** All `74` `SRC-*` entries are currently at **`CATALOGUE_SUMMARY_ONLY`** (`BIBLIOGRAPHIC_SUMMARY_EXTRACTED`) — direct DOI resolution, abstract/full-text verification, and independent effect-size extraction remain pending (`GAP-007`).
 
 | Metric | Count | Evidence / Location |
 | :--- | :---: | :--- |
-| **Research items discovered** | **82** | `74` `SRC-0001`–`SRC-0074` + `5` `SUR-0001`–`0005` + `3` `EXP-0001`–`0003` (+ `7` `REPO-01`–`07`) |
-| **Research items individually extracted** | **82** | [research_source_catalogue.json](research_source_catalogue.json) (`74`) + [RESEARCH_SOURCE_SURVEY_AND_TRACEABILITY.md](RESEARCH_SOURCE_SURVEY_AND_TRACEABILITY.md) (`8`) |
-| **Applications identified (`APP-0001`–`0024`)** | **24** | Section 2 & Section 5 below |
-| **Applications approved for specification** | **14** | `APP-0001`–`APP-0014` |
-| **Applications requiring more evidence** | **5** | `APP-0015`–`APP-0019` |
+| **Primary research items discovered** | **82** | `74` `SRC-0001`–`0074` + `5` `SUR-0001`–`0005` + `3` `EXP-0001`–`0003` *(plus `7` external `REPO-01`–`07`)* |
+| **Research items at summary/bibliographic level** | **82** | [research_source_catalogue.json](research_source_catalogue.json) (`74` `CATALOGUE_SUMMARY_ONLY`) + [RESEARCH_SOURCE_SURVEY_AND_TRACEABILITY.md](RESEARCH_SOURCE_SURVEY_AND_TRACEABILITY.md) (`8`) |
+| **Full-text independently verified sources** | **0** | Pending `GAP-007` direct DOI resolution & full-text audit |
+| **Applications identified (`APP-0001`–`0024`)** | **24** | `14` approved for spec + `5` needing evidence + `5` rejected |
+| **Applications approved for specification** | **14** | `APP-0001`–`APP-0014` (`12` foundational/scaffolded, `2` `SPECIFIED_ONLY`) |
+| **Applications requiring more evidence** | **5** | `APP-0015`–`APP-0019` (IRT/CAT, CFA/DIF, Bayesian/APIM, DSEM/Survival, ABM) |
 | **Applications rejected with reasons** | **5** | `APP-0020`–`APP-0024` |
-| **Specifications completed** | **14** | `APP-0001`–`APP-0014` |
-| **Implementations completed (`IMPLEMENTED_UNVERIFIED` + `VERIFIED`)** | **11** | `APP-0001`–`APP-0011` |
-| **Implementations verified (`node --test`)** | **5** | `APP-0003`, `APP-0004`, `APP-0005`, `APP-0008`, `APP-0011` (Android Kotlin/SQL remain `IMPLEMENTED_UNVERIFIED`) |
+| **Foundational / scaffolded implementations (`IMPLEMENTED_UNVERIFIED`)** | **12** | `APP-0001`–`0011`, `APP-0013` *(Note: `AdaptiveQuestionnaireEngine` & `PikPulseRanker` are foundational heuristics, not full research models)* |
+| **Backend contract implementations verified (`node --test`)** | **5** | `APP-0003`, `APP-0004`, `APP-0005`, `APP-0008`, `APP-0011` (`0` Android implementations verified locally until CI passes) |
 
 ---
 
