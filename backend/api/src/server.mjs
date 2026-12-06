@@ -7,7 +7,7 @@ import { createChatRelay, createChatStore } from "./chat.mjs";
 import { createFinanceService, createFinanceStore, handleBreakupSettlement } from "./finance.mjs";
 import { createSafetyService, createSafetyStore, handleModerationDecision } from "./moderation.mjs";
 import { handleMutualRankTransition } from "./connection.mjs";
-import { createDsarService, createDsarStore, handleDsarAccountDeletion } from "./dsar.mjs";
+import { createDsarService, createDsarStore } from "./dsar.mjs";
 import { handleCreatePromise } from "./promises.mjs";
 import { createSupportService, createSupportStore } from "./support.mjs";
 import { handleEvaluateEligibility } from "./eligibility.mjs";
@@ -305,6 +305,7 @@ export function createPikHttpServer({
     ["GET /api/v1/privacy/dsar/requests", guardWithActiveSession(dsar.handleListDsarRequests)],
     ["POST /api/v1/privacy/dsar/correction", guardWithActiveSession(dsar.handleCorrectionRequest)],
     ["POST /api/v1/privacy/dsar/restrict", guardWithActiveSession(dsar.handleRestrictProcessing)],
+    ["POST /api/v1/privacy/dsar/retry", withZeroTrustGuard(dsar.handleRetryDsarRequest, { rateLimiter, jwtSecret })],
     ["POST /api/v1/promises", withZeroTrustGuard(handleCreatePromise, { rateLimiter, jwtSecret })],
     ["GET /api/v1/support/categories", withZeroTrustGuard(support.handleGetCategories, { rateLimiter, jwtSecret })],
     ["GET /api/v1/support/articles", withZeroTrustGuard(support.handleSearchArticles, { rateLimiter, jwtSecret })],
@@ -334,10 +335,11 @@ export function createPikHttpServer({
     }
 
     if (req.method === "GET" && url.pathname === "/api/v1/health") {
-      const dbHealth = repository.getHealthStatus();
+      const dbHealth = await repository.checkHealthStatus();
+      const httpStatus = dbHealth.connected === false ? 503 : 200;
       return sendJson(
         res,
-        okResponse(200, { status: "ok", service: "pik-api", version: "v1", env: envConfig.appEnv, ...dbHealth }, correlationId),
+        okResponse(httpStatus, { status: dbHealth.status, service: "pik-api", version: "v1", env: envConfig.appEnv, ...dbHealth }, correlationId),
         corsOrigin,
       );
     }

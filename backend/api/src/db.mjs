@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { createPostgresAdapter } from "./pg_adapter.mjs";
 
 function serializeMapOfArrays(map) {
   return Array.from(map.entries());
@@ -10,18 +11,34 @@ function deserializeMapOfArrays(entries = []) {
 }
 
 /**
- * Environment-driven persistence repository (TASK-002):
- * - Uses Supabase PostgREST when SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY are configured.
- * - Uses durable atomic-write JSON file persistence when running locally so state
- *   survives backend restarts without in-memory-only data loss.
+ * Authoritative Persistence Repository:
+ * - Uses PostgreSQL / Supabase (`createPostgresAdapter`) when `sqlClient` or `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` are configured.
+ * - Fails closed in production (`PIK_ENV=production` or `NODE_ENV=production`) if no PostgreSQL/Supabase DB is configured.
+ * - Allows `local_durable_file` ONLY in non-production dev/test environments.
  */
 export function createPersistenceRepository({
-  supabaseUrl = process.env.SUPABASE_URL,
-  supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY,
-  dataDir = process.env.PIK_DATA_DIR ?? path.resolve(process.cwd(), ".pik-data"),
+  env = process.env,
+  sqlClient = null,
+  supabaseUrl = env.SUPABASE_URL,
+  supabaseServiceKey = env.SUPABASE_SERVICE_ROLE_KEY,
+  databaseUrl = env.DATABASE_URL,
+  dataDir = env.PIK_DATA_DIR ?? path.resolve(process.cwd(), ".pik-data"),
+  fetchImpl = fetch,
 } = {}) {
-  const useSupabase = Boolean(supabaseUrl && supabaseServiceKey);
-  const mode = useSupabase ? "supabase_postgres" : "local_durable_file";
+  const isProduction = env.PIK_ENV === "production" || env.NODE_ENV === "production";
+  const hasPostgres = Boolean(sqlClient || (supabaseUrl && supabaseServiceKey));
+
+  if (isProduction && !hasPostgres) {
+    throw new Error(
+      "PRODUCTION_DB_NOT_CONFIGURED: Refusing to fall back to local JSON persistence in production. Configure DATABASE_URL/sqlClient or SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY.",
+    );
+  }
+
+  const pgAdapter = hasPostgres
+    ? createPostgresAdapter({ sqlClient, supabaseUrl, supabaseServiceKey, fetchImpl })
+    : null;
+
+  const mode = pgAdapter ? pgAdapter.mode : "local_durable_file_dev_only";
   const storeFile = path.join(dataDir, "pik_store.json");
 
   function readLocalSnapshot() {
@@ -40,368 +57,337 @@ export function createPersistenceRepository({
     fs.renameSync(tmpFile, storeFile);
   }
 
+  function persistDomain(domainKey, data) {
+    if (pgAdapter) {
+      // Persist asynchronously to PostgreSQL/Supabase without silent no-op
+      return pgAdapter.upsertDomainRecord(domainKey, "snapshot", data).catch((err) => {
+        console.error(`[pik-db] Failed persisting ${domainKey} to ${mode}:`, err?.message);
+      });
+    }
+    const existing = readLocalSnapshot() ?? {};
+    writeLocalSnapshot({
+      ...existing,
+      [domainKey]: data,
+      updatedAt: new Date().toISOString(),
+    });
+    return Promise.resolve({ local: true });
+  }
+
+  function loadDomain(domainKey) {
+    if (pgAdapter) return null; // Sync startup uses hydrateAsync() or pgAdapter.loadDomainRecords(domainKey)
+    const snap = readLocalSnapshot();
+    return snap?.[domainKey] ?? null;
+  }
+
   return {
     mode,
-    isSupabaseConfigured: useSupabase,
+    isProduction,
+    isSupabaseConfigured: Boolean(supabaseUrl && supabaseServiceKey),
+    hasDatabaseUrl: Boolean(databaseUrl),
+    pgAdapter,
+
     async withTransaction(fn) {
-      return fn();
+      if (pgAdapter) {
+        return pgAdapter.withTransaction(fn);
+      }
+      return fn(null);
     },
-    loadSupportSnapshot() {
-      if (useSupabase) return null; // Hydrated per-request via PostgREST in production
-      const snap = readLocalSnapshot();
-      if (!snap?.support) return null;
+
+    async checkHealthStatus() {
+      const redisConfigured = Boolean(env.REDIS_REST_URL && env.REDIS_REST_TOKEN);
+      if (pgAdapter) {
+        const dbCheck = await pgAdapter.checkConnectivity();
+        return {
+          status: dbCheck.connected ? "ok" : "degraded",
+          connected: dbCheck.connected,
+          persistenceMode: mode,
+          databaseBackend: dbCheck.backend,
+          redisConfigured,
+          ...(dbCheck.error ? { error: dbCheck.error } : {}),
+        };
+      }
       return {
-        tickets: new Map(snap.support.tickets ?? []),
-        messagesByTicket: deserializeMapOfArrays(snap.support.messagesByTicket),
-        internalNotesByTicket: deserializeMapOfArrays(snap.support.internalNotesByTicket),
-        historyByTicket: deserializeMapOfArrays(snap.support.historyByTicket),
-        auditEvents: snap.support.auditEvents ?? [],
-        ticketSeq: snap.support.ticketSeq ?? 1000,
+        status: "ok",
+        connected: true,
+        persistenceMode: mode,
+        devOnlyWarning: "Using local_durable_file_dev_only; not for production use.",
+        redisConfigured,
+      };
+    },
+
+    // Synchronous alias retained for non-async callers, reporting configured mode
+    getHealthStatus() {
+      return {
+        status: pgAdapter ? "check_async_health" : "ok",
+        persistenceMode: mode,
+        redisConfigured: Boolean(env.REDIS_REST_URL && env.REDIS_REST_TOKEN),
+      };
+    },
+
+    loadSupportSnapshot() {
+      const s = loadDomain("support");
+      if (!s) return null;
+      return {
+        tickets: new Map(s.tickets ?? []),
+        messagesByTicket: deserializeMapOfArrays(s.messagesByTicket),
+        internalNotesByTicket: deserializeMapOfArrays(s.internalNotesByTicket),
+        historyByTicket: deserializeMapOfArrays(s.historyByTicket),
+        auditEvents: s.auditEvents ?? [],
+        ticketSeq: s.ticketSeq ?? 1000,
       };
     },
     saveSupportSnapshot(store) {
-      if (useSupabase) return;
-      const existing = readLocalSnapshot() ?? {};
-      writeLocalSnapshot({
-        ...existing,
-        support: {
-          tickets: Array.from(store.tickets.entries()),
-          messagesByTicket: serializeMapOfArrays(store.messagesByTicket),
-          internalNotesByTicket: serializeMapOfArrays(store.internalNotesByTicket),
-          historyByTicket: serializeMapOfArrays(store.historyByTicket),
-          auditEvents: store.auditEvents,
-          ticketSeq: store.ticketSeq,
-        },
-        updatedAt: new Date().toISOString(),
+      return persistDomain("support", {
+        tickets: Array.from(store.tickets.entries()),
+        messagesByTicket: serializeMapOfArrays(store.messagesByTicket),
+        internalNotesByTicket: serializeMapOfArrays(store.internalNotesByTicket),
+        historyByTicket: serializeMapOfArrays(store.historyByTicket),
+        auditEvents: store.auditEvents,
+        ticketSeq: store.ticketSeq,
       });
     },
+
     loadAuthSnapshot() {
-      if (useSupabase) return null;
-      const snap = readLocalSnapshot();
-      if (!snap?.auth) return null;
+      const a = loadDomain("auth");
+      if (!a) return null;
       return {
-        usersById: new Map(snap.auth.usersById ?? []),
-        userIdByEmail: new Map(snap.auth.userIdByEmail ?? []),
-        sessionsById: new Map(snap.auth.sessionsById ?? []),
-        sessionIdByRefreshHash: new Map(snap.auth.sessionIdByRefreshHash ?? []),
-        consentsByUserId: new Map(snap.auth.consentsByUserId ?? []),
-        verificationsByUserId: new Map(snap.auth.verificationsByUserId ?? []),
-        onboardingByUserId: new Map(snap.auth.onboardingByUserId ?? []),
-        recoveryTokensByHash: new Map(snap.auth.recoveryTokensByHash ?? []),
-        auditEvents: snap.auth.auditEvents ?? [],
+        usersById: new Map(a.usersById ?? []),
+        userIdByEmail: new Map(a.userIdByEmail ?? []),
+        sessionsById: new Map(a.sessionsById ?? []),
+        sessionIdByRefreshHash: new Map(a.sessionIdByRefreshHash ?? []),
+        consentsByUserId: new Map(a.consentsByUserId ?? []),
+        verificationsByUserId: new Map(a.verificationsByUserId ?? []),
+        onboardingByUserId: new Map(a.onboardingByUserId ?? []),
+        recoveryTokensByHash: new Map(a.recoveryTokensByHash ?? []),
+        auditEvents: a.auditEvents ?? [],
       };
     },
     saveAuthSnapshot(store) {
-      if (useSupabase) return;
-      const existing = readLocalSnapshot() ?? {};
-      writeLocalSnapshot({
-        ...existing,
-        auth: {
-          usersById: Array.from(store.usersById.entries()),
-          userIdByEmail: Array.from(store.userIdByEmail.entries()),
-          sessionsById: Array.from(store.sessionsById.entries()),
-          sessionIdByRefreshHash: Array.from(store.sessionIdByRefreshHash.entries()),
-          consentsByUserId: Array.from(store.consentsByUserId.entries()),
-          verificationsByUserId: Array.from(store.verificationsByUserId.entries()),
-          onboardingByUserId: Array.from(store.onboardingByUserId.entries()),
-          recoveryTokensByHash: Array.from(store.recoveryTokensByHash.entries()),
-          auditEvents: store.auditEvents,
-        },
-        updatedAt: new Date().toISOString(),
+      return persistDomain("auth", {
+        usersById: Array.from(store.usersById.entries()),
+        userIdByEmail: Array.from(store.userIdByEmail.entries()),
+        sessionsById: Array.from(store.sessionsById.entries()),
+        sessionIdByRefreshHash: Array.from(store.sessionIdByRefreshHash.entries()),
+        consentsByUserId: Array.from(store.consentsByUserId.entries()),
+        verificationsByUserId: Array.from(store.verificationsByUserId.entries()),
+        onboardingByUserId: Array.from(store.onboardingByUserId.entries()),
+        recoveryTokensByHash: Array.from(store.recoveryTokensByHash.entries()),
+        auditEvents: store.auditEvents,
       });
     },
+
     loadProfileSnapshot() {
-      if (useSupabase) return null;
-      const snap = readLocalSnapshot();
-      if (!snap?.profile) return null;
+      const p = loadDomain("profile");
+      if (!p) return null;
       return {
-        profilesByUserId: new Map(snap.profile.profilesByUserId ?? []),
-        blocksByUserId: new Map(snap.profile.blocksByUserId ?? []),
-        reports: snap.profile.reports ?? [],
-        questionnaireByUserId: new Map(snap.profile.questionnaireByUserId ?? []),
+        profilesByUserId: new Map(p.profilesByUserId ?? []),
+        blocksByUserId: new Map(p.blocksByUserId ?? []),
+        reports: p.reports ?? [],
+        questionnaireByUserId: new Map(p.questionnaireByUserId ?? []),
       };
     },
     saveProfileSnapshot(store) {
-      if (useSupabase) return;
-      const existing = readLocalSnapshot() ?? {};
-      writeLocalSnapshot({
-        ...existing,
-        profile: {
-          profilesByUserId: Array.from(store.profilesByUserId.entries()),
-          blocksByUserId: Array.from(store.blocksByUserId.entries()),
-          reports: store.reports,
-          questionnaireByUserId: Array.from(store.questionnaireByUserId.entries()),
-        },
-        updatedAt: new Date().toISOString(),
+      return persistDomain("profile", {
+        profilesByUserId: Array.from(store.profilesByUserId.entries()),
+        blocksByUserId: Array.from(store.blocksByUserId.entries()),
+        reports: store.reports,
+        questionnaireByUserId: Array.from(store.questionnaireByUserId.entries()),
       });
     },
+
     loadMatchingSnapshot() {
-      if (useSupabase) return null;
-      const snap = readLocalSnapshot();
-      if (!snap?.matching) return null;
+      const m = loadDomain("matching");
+      if (!m) return null;
       return {
-        requestsById: new Map(snap.matching.requestsById ?? []),
-        connectionsById: new Map(snap.matching.connectionsById ?? []),
-        blocksByUserId: new Map(snap.matching.blocksByUserId ?? []),
+        requestsById: new Map(m.requestsById ?? []),
+        connectionsById: new Map(m.connectionsById ?? []),
+        blocksByUserId: new Map(m.blocksByUserId ?? []),
       };
     },
     saveMatchingSnapshot(store) {
-      if (useSupabase) return;
-      const existing = readLocalSnapshot() ?? {};
-      writeLocalSnapshot({
-        ...existing,
-        matching: {
-          requestsById: Array.from(store.requestsById.entries()),
-          connectionsById: Array.from(store.connectionsById.entries()),
-          blocksByUserId: Array.from(store.blocksByUserId.entries()),
-        },
-        updatedAt: new Date().toISOString(),
+      return persistDomain("matching", {
+        requestsById: Array.from(store.requestsById.entries()),
+        connectionsById: Array.from(store.connectionsById.entries()),
+        blocksByUserId: Array.from(store.blocksByUserId.entries()),
       });
     },
+
     loadChatSnapshot() {
-      if (useSupabase) return null;
-      const snap = readLocalSnapshot();
-      if (!snap?.chat) return null;
+      const c = loadDomain("chat");
+      if (!c) return null;
       return {
-        messages: snap.chat.messages ?? [],
-        seqByConv: new Map(snap.chat.seqByConv ?? []),
-        firstContactsBySender: new Map(snap.chat.firstContactsBySender ?? []),
-        conversationsById: new Map(snap.chat.conversationsById ?? []),
+        messages: c.messages ?? [],
+        seqByConv: new Map(c.seqByConv ?? []),
+        firstContactsBySender: new Map(c.firstContactsBySender ?? []),
+        conversationsById: new Map(c.conversationsById ?? []),
       };
     },
     saveChatSnapshot(store) {
-      if (useSupabase) return;
-      const existing = readLocalSnapshot() ?? {};
-      writeLocalSnapshot({
-        ...existing,
-        chat: {
-          messages: store.messages,
-          seqByConv: Array.from(store.seqByConv.entries()),
-          firstContactsBySender: Array.from(store.firstContactsBySender.entries()),
-          conversationsById: Array.from(store.conversationsById.entries()),
-        },
-        updatedAt: new Date().toISOString(),
+      return persistDomain("chat", {
+        messages: store.messages,
+        seqByConv: Array.from(store.seqByConv.entries()),
+        firstContactsBySender: Array.from(store.firstContactsBySender.entries()),
+        conversationsById: Array.from(store.conversationsById.entries()),
       });
     },
+
     loadSafetySnapshot() {
-      if (useSupabase) return null;
-      const snap = readLocalSnapshot();
-      if (!snap?.safety) return null;
+      const s = loadDomain("safety");
+      if (!s) return null;
       return {
-        blocksByUserId: new Map(snap.safety.blocksByUserId ?? []),
-        casesById: new Map(snap.safety.casesById ?? []),
-        appealsByCaseId: new Map(snap.safety.appealsByCaseId ?? []),
-        auditLogs: snap.safety.auditLogs ?? [],
+        blocksByUserId: new Map(s.blocksByUserId ?? []),
+        casesById: new Map(s.casesById ?? []),
+        appealsByCaseId: new Map(s.appealsByCaseId ?? []),
+        auditLogs: s.auditLogs ?? [],
       };
     },
     saveSafetySnapshot(store) {
-      if (useSupabase) return;
-      const existing = readLocalSnapshot() ?? {};
-      writeLocalSnapshot({
-        ...existing,
-        safety: {
-          blocksByUserId: Array.from(store.blocksByUserId.entries()),
-          casesById: Array.from(store.casesById.entries()),
-          appealsByCaseId: Array.from(store.appealsByCaseId.entries()),
-          auditLogs: store.auditLogs,
-        },
-        updatedAt: new Date().toISOString(),
+      return persistDomain("safety", {
+        blocksByUserId: Array.from(store.blocksByUserId.entries()),
+        casesById: Array.from(store.casesById.entries()),
+        appealsByCaseId: Array.from(store.appealsByCaseId.entries()),
+        auditLogs: store.auditLogs,
       });
     },
+
     loadSocialSnapshot() {
-      if (useSupabase) return null;
-      const snap = readLocalSnapshot();
-      if (!snap?.social) return null;
+      const s = loadDomain("social");
+      if (!s) return null;
       return {
-        postsById: new Map(snap.social.postsById ?? []),
-        commentsByPostId: new Map(snap.social.commentsByPostId ?? []),
-        storiesById: new Map(snap.social.storiesById ?? []),
-        groupsById: new Map(snap.social.groupsById ?? []),
-        groupPostsByGroupId: new Map(snap.social.groupPostsByGroupId ?? []),
-        reports: snap.social.reports ?? [],
+        postsById: new Map(s.postsById ?? []),
+        commentsByPostId: new Map(s.commentsByPostId ?? []),
+        storiesById: new Map(s.storiesById ?? []),
+        groupsById: new Map(s.groupsById ?? []),
+        groupPostsByGroupId: new Map(s.groupPostsByGroupId ?? []),
+        reports: s.reports ?? [],
       };
     },
     saveSocialSnapshot(store) {
-      if (useSupabase) return;
-      const existing = readLocalSnapshot() ?? {};
-      writeLocalSnapshot({
-        ...existing,
-        social: {
-          postsById: Array.from(store.postsById.entries()),
-          commentsByPostId: Array.from(store.commentsByPostId.entries()),
-          storiesById: Array.from(store.storiesById.entries()),
-          groupsById: Array.from(store.groupsById.entries()),
-          groupPostsByGroupId: Array.from(store.groupPostsByGroupId.entries()),
-          reports: store.reports,
-        },
-        updatedAt: new Date().toISOString(),
+      return persistDomain("social", {
+        postsById: Array.from(store.postsById.entries()),
+        commentsByPostId: Array.from(store.commentsByPostId.entries()),
+        storiesById: Array.from(store.storiesById.entries()),
+        groupsById: Array.from(store.groupsById.entries()),
+        groupPostsByGroupId: Array.from(store.groupPostsByGroupId.entries()),
+        reports: store.reports,
       });
     },
+
     loadExperienceSnapshot() {
-      if (useSupabase) return null;
-      const snap = readLocalSnapshot();
-      if (!snap?.experiences) return null;
+      const e = loadDomain("experiences");
+      if (!e) return null;
       return {
-        proposalsById: new Map(snap.experiences.proposalsById ?? []),
-        celebrationsById: new Map(snap.experiences.celebrationsById ?? []),
-        giftsById: new Map(snap.experiences.giftsById ?? []),
+        proposalsById: new Map(e.proposalsById ?? []),
+        celebrationsById: new Map(e.celebrationsById ?? []),
+        giftsById: new Map(e.giftsById ?? []),
       };
     },
     saveExperienceSnapshot(store) {
-      if (useSupabase) return;
-      const existing = readLocalSnapshot() ?? {};
-      writeLocalSnapshot({
-        ...existing,
-        experiences: {
-          proposalsById: Array.from(store.proposalsById.entries()),
-          celebrationsById: Array.from(store.celebrationsById.entries()),
-          giftsById: Array.from(store.giftsById.entries()),
-        },
-        updatedAt: new Date().toISOString(),
+      return persistDomain("experiences", {
+        proposalsById: Array.from(store.proposalsById.entries()),
+        celebrationsById: Array.from(store.celebrationsById.entries()),
+        giftsById: Array.from(store.giftsById.entries()),
       });
     },
+
     loadFinanceSnapshot() {
-      if (useSupabase) return null;
-      const snap = readLocalSnapshot();
-      if (!snap?.finance) return null;
+      const f = loadDomain("finance");
+      if (!f) return null;
       return {
-        expensesById: new Map(snap.finance.expensesById ?? []),
-        expenseIdByIdemKey: new Map(snap.finance.expenseIdByIdemKey ?? []),
-        auditRecords: snap.finance.auditRecords ?? [],
+        expensesById: new Map(f.expensesById ?? []),
+        expenseIdByIdemKey: new Map(f.expenseIdByIdemKey ?? []),
+        auditRecords: f.auditRecords ?? [],
       };
     },
     saveFinanceSnapshot(store) {
-      if (useSupabase) return;
-      const existing = readLocalSnapshot() ?? {};
-      writeLocalSnapshot({
-        ...existing,
-        finance: {
-          expensesById: Array.from(store.expensesById.entries()),
-          expenseIdByIdemKey: Array.from(store.expenseIdByIdemKey.entries()),
-          auditRecords: store.auditRecords,
-        },
-        updatedAt: new Date().toISOString(),
+      return persistDomain("finance", {
+        expensesById: Array.from(store.expensesById.entries()),
+        expenseIdByIdemKey: Array.from(store.expenseIdByIdemKey.entries()),
+        auditRecords: store.auditRecords,
       });
     },
+
     loadFeaturesSnapshot() {
-      if (useSupabase) return null;
-      const snap = readLocalSnapshot();
-      if (!snap?.features) return null;
+      const f = loadDomain("features");
+      if (!f) return null;
       return {
-        promisesById: new Map(snap.features.promisesById ?? []),
-        habitsByUserId: new Map(snap.features.habitsByUserId ?? []),
-        achievementsByUserId: new Map(snap.features.achievementsByUserId ?? []),
-        settingsByUserId: new Map(snap.features.settingsByUserId ?? []),
+        promisesById: new Map(f.promisesById ?? []),
+        habitsByUserId: new Map(f.habitsByUserId ?? []),
+        achievementsByUserId: new Map(f.achievementsByUserId ?? []),
+        settingsByUserId: new Map(f.settingsByUserId ?? []),
       };
     },
     saveFeaturesSnapshot(store) {
-      if (useSupabase) return;
-      const existing = readLocalSnapshot() ?? {};
-      writeLocalSnapshot({
-        ...existing,
-        features: {
-          promisesById: Array.from(store.promisesById.entries()),
-          habitsByUserId: Array.from(store.habitsByUserId.entries()),
-          achievementsByUserId: Array.from(store.achievementsByUserId.entries()),
-          settingsByUserId: Array.from(store.settingsByUserId.entries()),
-        },
-        updatedAt: new Date().toISOString(),
+      return persistDomain("features", {
+        promisesById: Array.from(store.promisesById.entries()),
+        habitsByUserId: Array.from(store.habitsByUserId.entries()),
+        achievementsByUserId: Array.from(store.achievementsByUserId.entries()),
+        settingsByUserId: Array.from(store.settingsByUserId.entries()),
       });
     },
+
     loadMediaSnapshot() {
-      if (useSupabase) return null;
-      const snap = readLocalSnapshot();
-      return snap?.media ? { objectsById: new Map(snap.media.objectsById ?? []) } : null;
+      const m = loadDomain("media");
+      return m ? { objectsById: new Map(m.objectsById ?? []) } : null;
     },
     saveMediaSnapshot(store) {
-      if (useSupabase) return;
-      const existing = readLocalSnapshot() ?? {};
-      writeLocalSnapshot({
-        ...existing,
-        media: { objectsById: Array.from(store.objectsById.entries()) },
-        updatedAt: new Date().toISOString(),
-      });
+      return persistDomain("media", { objectsById: Array.from(store.objectsById.entries()) });
     },
+
     loadPlatformSnapshot() {
-      if (useSupabase) return null;
-      const snap = readLocalSnapshot();
-      if (!snap?.platform) return null;
+      const p = loadDomain("platform");
+      if (!p) return null;
       return {
-        devicesByUserId: new Map(snap.platform.devicesByUserId ?? []),
-        dispatchedNotificationIds: snap.platform.dispatchedNotificationIds ?? [],
-        subscriptionsByUserId: new Map(snap.platform.subscriptionsByUserId ?? []),
-        purchaseTokensSeen: snap.platform.purchaseTokensSeen ?? [],
-        purchaseHistoryByUserId: new Map(snap.platform.purchaseHistoryByUserId ?? []),
-        locationByUserId: new Map(snap.platform.locationByUserId ?? []),
+        devicesByUserId: new Map(p.devicesByUserId ?? []),
+        dispatchedNotificationIds: p.dispatchedNotificationIds ?? [],
+        subscriptionsByUserId: new Map(p.subscriptionsByUserId ?? []),
+        purchaseTokensSeen: p.purchaseTokensSeen ?? [],
+        purchaseHistoryByUserId: new Map(p.purchaseHistoryByUserId ?? []),
+        locationByUserId: new Map(p.locationByUserId ?? []),
       };
     },
     savePlatformSnapshot(store) {
-      if (useSupabase) return;
-      const existing = readLocalSnapshot() ?? {};
-      writeLocalSnapshot({
-        ...existing,
-        platform: {
-          devicesByUserId: Array.from(store.devicesByUserId.entries()),
-          dispatchedNotificationIds: Array.from(store.dispatchedNotificationIds),
-          subscriptionsByUserId: Array.from(store.subscriptionsByUserId.entries()),
-          purchaseTokensSeen: Array.from(store.purchaseTokensSeen),
-          purchaseHistoryByUserId: Array.from(store.purchaseHistoryByUserId.entries()),
-          locationByUserId: Array.from(store.locationByUserId.entries()),
-        },
-        updatedAt: new Date().toISOString(),
+      return persistDomain("platform", {
+        devicesByUserId: Array.from(store.devicesByUserId.entries()),
+        dispatchedNotificationIds: Array.from(store.dispatchedNotificationIds),
+        subscriptionsByUserId: Array.from(store.subscriptionsByUserId.entries()),
+        purchaseTokensSeen: Array.from(store.purchaseTokensSeen),
+        purchaseHistoryByUserId: Array.from(store.purchaseHistoryByUserId.entries()),
+        locationByUserId: Array.from(store.locationByUserId.entries()),
       });
     },
+
     loadAdminSnapshot() {
-      if (useSupabase) return null;
-      const snap = readLocalSnapshot();
-      if (!snap?.admin) return null;
+      const a = loadDomain("admin");
+      if (!a) return null;
       return {
-        staffById: new Map(snap.admin.staffById ?? []),
-        staffIdByEmail: new Map(snap.admin.staffIdByEmail ?? []),
-        revokedStaffIds: snap.admin.revokedStaffIds ?? [],
-        modNotesByCaseId: new Map(snap.admin.modNotesByCaseId ?? []),
-        legalHoldCaseIds: snap.admin.legalHoldCaseIds ?? [],
-        evidenceAccessLogs: snap.admin.evidenceAccessLogs ?? [],
-        chainedAuditLogs: snap.admin.chainedAuditLogs ?? [],
+        staffById: new Map(a.staffById ?? []),
+        staffIdByEmail: new Map(a.staffIdByEmail ?? []),
+        revokedStaffIds: a.revokedStaffIds ?? [],
+        modNotesByCaseId: new Map(a.modNotesByCaseId ?? []),
+        legalHoldCaseIds: a.legalHoldCaseIds ?? [],
+        evidenceAccessLogs: a.evidenceAccessLogs ?? [],
+        chainedAuditLogs: a.chainedAuditLogs ?? [],
       };
     },
     saveAdminSnapshot(store) {
-      if (useSupabase) return;
-      const existing = readLocalSnapshot() ?? {};
-      writeLocalSnapshot({
-        ...existing,
-        admin: {
-          staffById: Array.from(store.staffById.entries()),
-          staffIdByEmail: Array.from(store.staffIdByEmail.entries()),
-          revokedStaffIds: Array.from(store.revokedStaffIds),
-          modNotesByCaseId: Array.from(store.modNotesByCaseId.entries()),
-          legalHoldCaseIds: Array.from(store.legalHoldCaseIds),
-          evidenceAccessLogs: store.evidenceAccessLogs,
-          chainedAuditLogs: store.chainedAuditLogs,
-        },
-        updatedAt: new Date().toISOString(),
+      return persistDomain("admin", {
+        staffById: Array.from(store.staffById.entries()),
+        staffIdByEmail: Array.from(store.staffIdByEmail.entries()),
+        revokedStaffIds: Array.from(store.revokedStaffIds),
+        modNotesByCaseId: Array.from(store.modNotesByCaseId.entries()),
+        legalHoldCaseIds: Array.from(store.legalHoldCaseIds),
+        evidenceAccessLogs: store.evidenceAccessLogs,
+        chainedAuditLogs: store.chainedAuditLogs,
       });
     },
+
     loadDsarSnapshot() {
-      if (useSupabase) return null;
-      const snap = readLocalSnapshot();
-      return snap?.dsar ? { requestsById: new Map(snap.dsar.requestsById ?? []) } : null;
+      const d = loadDomain("dsar");
+      return d ? { requestsById: new Map(d.requestsById ?? []) } : null;
     },
     saveDsarSnapshot(store) {
-      if (useSupabase) return;
-      const existing = readLocalSnapshot() ?? {};
-      writeLocalSnapshot({
-        ...existing,
-        dsar: { requestsById: Array.from(store.requestsById.entries()) },
-        updatedAt: new Date().toISOString(),
-      });
-    },
-    getHealthStatus() {
-      return {
-        status: "ok",
-        persistenceMode: mode,
-        redisConfigured: Boolean(process.env.REDIS_REST_URL && process.env.REDIS_REST_TOKEN),
-      };
+      return persistDomain("dsar", { requestsById: Array.from(store.requestsById.entries()) });
     },
   };
 }

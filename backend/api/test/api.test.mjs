@@ -103,7 +103,7 @@ test("moderation requires human review for consequential suspension", () => {
 });
 
 import { handleMutualRankTransition } from "../src/connection.mjs";
-import { handleDsarAccountDeletion } from "../src/dsar.mjs";
+import { createDsarService, createDsarStore } from "../src/dsar.mjs";
 import { handleCreatePromise } from "../src/promises.mjs";
 
 test("connection rank transition requires mutual confirmation and pauses discovery on exclusive partner", () => {
@@ -126,13 +126,30 @@ test("connection rank transition requires mutual confirmation and pauses discove
 });
 
 test("DSAR deletion uses Tombstone for shared memories and pseudonymises active financial ledgers", () => {
-  const guarded = withZeroTrustGuard(handleDsarAccountDeletion);
-  const res = guarded({ authUser: { userId: "u1" }, hasFinancialLedgerRecords: true });
+  const socialStore = {
+    postsById: new Map([["p1", { id: "p1", authorId: "u1", body: "Memory", tombstoned: false }]]),
+  };
+  const financeStore = {
+    expensesById: new Map([
+      [
+        "exp-1",
+        {
+          id: "exp-1",
+          payerId: "u1",
+          shares: [{ participantId: "u1", shareAmount: "50.00" }],
+        },
+      ],
+    ]),
+  };
+  const dsar = createDsarService(createDsarStore(), { socialStore, financeStore });
+  const guarded = withZeroTrustGuard(dsar.handleDeleteAccountDsar);
+  const res = guarded({ authUser: { userId: "u1" } });
   assert.equal(res.status, 200);
   assert.equal(res.body.data.sharedMemoryTombstoneLabel, "Deleted Account");
   assert.equal(res.body.data.financialLedgerAction, "PSEUDONYMISE_IMMUTABLE_LEDGER");
   assert.equal(res.body.data.pulseUserFeaturesPurged, true);
   assert.equal(res.body.data.financialLedgerPseudonymisedWithPerEntryId, true);
+  assert.equal(socialStore.postsById.get("p1").authorId, "Deleted Account");
 });
 
 test("promises preserve Asia/Kolkata timezone and validate recurrence rules", () => {

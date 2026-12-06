@@ -34,18 +34,38 @@ class ChatViewModel @Inject constructor(
         (_uiState.value as? PikUiState.Success)?.data ?: ChatUiData()
 
     fun loadConversations() {
+        val prev = current()
+        _uiState.value = PikUiState.Loading
         viewModelScope.launch {
-            chatRepository.listConversations().onSuccess { convs ->
-                _uiState.value = PikUiState.Success(current().copy(conversations = convs))
-            }
+            chatRepository.listConversations()
+                .onSuccess { convs ->
+                    _uiState.value = PikUiState.Success(prev.copy(conversations = convs))
+                }
+                .onFailure { err ->
+                    _uiState.value = PikUiState.Error(
+                        err.message ?: "Unable to load conversations. Please sign in or retry.",
+                    )
+                }
         }
     }
 
     fun loadMessages(conversationId: String) {
+        if (conversationId.isBlank()) {
+            _uiState.value = PikUiState.Error("Invalid conversation ID.")
+            return
+        }
+        val prev = current()
+        _uiState.value = PikUiState.Loading
         viewModelScope.launch {
-            chatRepository.getMessages(conversationId).onSuccess { msgs ->
-                _uiState.value = PikUiState.Success(current().copy(messages = msgs))
-            }
+            chatRepository.getMessages(conversationId)
+                .onSuccess { msgs ->
+                    _uiState.value = PikUiState.Success(prev.copy(messages = msgs))
+                }
+                .onFailure { err ->
+                    _uiState.value = PikUiState.Error(
+                        err.message ?: "Conversation unavailable (unauthorized, deleted, or blocked).",
+                    )
+                }
         }
     }
 

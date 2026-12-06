@@ -1,7 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { PassThrough } from "node:stream";
+import { createPersistenceRepository } from "../src/db.mjs";
 import { createPikHttpServer } from "../src/server.mjs";
 import { TransactionalOutboxWorker } from "../src/outboxWorker.mjs";
 import { RedisRestRateLimiter } from "../src/rateLimiter.mjs";
@@ -45,7 +49,10 @@ function invokeHttp(server, { method = "GET", url = "/", headers = {}, body = nu
 
 test("REM-011 HTTP server serves /api/v1/health and enforces JWT + chat/discovery routes", async () => {
   const jwtSecret = "http-test-secret";
-  const server = createPikHttpServer({ jwtSecret });
+  const dataDir = mkdtempSync(join(tmpdir(), "pik-http-test-"));
+  try {
+    const repository = createPersistenceRepository({ env: {}, dataDir });
+    const server = createPikHttpServer({ jwtSecret, repository });
 
   const health = await invokeHttp(server, { method: "GET", url: "/api/v1/health" });
   assert.equal(health.status, 200);
@@ -73,7 +80,7 @@ test("REM-011 HTTP server serves /api/v1/health and enforces JWT + chat/discover
     },
     body: {
       conversationMembers: ["u1", "u2"],
-      body: { conversationId: "c-http-1", clientIdempotencyKey: "k-http-1", ciphertextB64: "ZW5j" },
+      body: { conversationId: "c-http-1", clientIdempotencyKey: `k-http-${Date.now()}`, ciphertextB64: "ZW5j" },
     },
   });
   assert.equal(sent.status, 201);
@@ -89,6 +96,9 @@ test("REM-011 HTTP server serves /api/v1/health and enforces JWT + chat/discover
     body: { consents: { DISCOVERY_DATING: false }, candidates: [] },
   });
   assert.equal(discoveryDenied.status, 403);
+  } finally {
+    rmSync(dataDir, { recursive: true, force: true });
+  }
 });
 
 test("REM-048 TransactionalOutboxWorker delivers idempotently and tracks failures", async () => {

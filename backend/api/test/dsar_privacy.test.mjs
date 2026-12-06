@@ -131,7 +131,62 @@ test("real DSAR access, export, correction, processing restriction, consent with
 
     server.closeAllConnections?.();
     await new Promise((resolve) => server.close(resolve));
+
+    // 4. Verify deletion and DSAR request records survive a full repository restart
+    const reloadedRepo = createPersistenceRepository({ env: {}, dataDir });
+    const reloadedProfileSnap = reloadedRepo.loadProfileSnapshot();
+    const reloadedAuthSnap = reloadedRepo.loadAuthSnapshot();
+    const reloadedDsarSnap = reloadedRepo.loadDsarSnapshot();
+    const profilesMap = new Map(reloadedProfileSnap.profilesByUserId);
+    const usersMap = new Map(reloadedAuthSnap.usersById);
+    const dsarMap = new Map(reloadedDsarSnap.requestsById);
+    assert.equal(profilesMap.get(aliceId), undefined);
+    assert.equal(usersMap.get(aliceId)?.accountStatus, "DELETED");
+    assert.ok([...dsarMap.values()].some((r) => r.userId === aliceId && r.type === "DELETION" && r.status === "COMPLETED"));
   } finally {
     rmSync(dataDir, { recursive: true, force: true });
   }
+});
+
+test("DSAR deletion enforces idempotency keys and never reports COMPLETED on partial processor failure", async () => {
+  const { createDsarService, createDsarStore } = await import("../src/dsar.mjs");
+  let failPush = true;
+  const dsarStore = createDsarStore();
+  const dsar = createDsarService(dsarStore, {
+    externalProcessors: [
+      {
+        name: "fcm_push",
+        deleteUser: () => (failPush ? { ok: false, error: "FCM_TIMEOUT" } : { ok: true }),
+      },
+    ],
+  });
+
+  const first = dsar.handleDeleteAccountDsar(
+    { body: { idempotencyKey: "dsar-idem-1" } },
+    { correlationId: "c1", user: { userId: "u-partial" } },
+  );
+  assert.equal(first.status, 207);
+  assert.equal(first.body.data.status, "PENDING_RETRY");
+  assert.equal(first.body.data.partialFailures.length, 1);
+  assert.equal(first.body.data.partialFailures[0].processor, "fcm_push");
+
+  // Idempotent replay with same key returns same requestId without creating duplicate record
+  const replay = dsar.handleDeleteAccountDsar(
+    { body: { idempotencyKey: "dsar-idem-1" } },
+    { correlationId: "c2", user: { userId: "u-partial" } },
+  );
+  assert.equal(replay.status, 207);
+  assert.equal(replay.body.data.idempotentReplay, true);
+  assert.equal(replay.body.data.requestId, first.body.data.requestId);
+  assert.equal(dsarStore.requestsById.size, 1);
+
+  // Retry succeeds once external processor recovers
+  failPush = false;
+  const retry = dsar.handleRetryDsarRequest(
+    { body: { requestId: first.body.data.requestId } },
+    { correlationId: "c3", user: { userId: "u-partial" } },
+  );
+  assert.equal(retry.status, 200);
+  assert.equal(retry.body.data.status, "COMPLETED");
+  assert.equal(retry.body.data.partialFailures.length, 0);
 });

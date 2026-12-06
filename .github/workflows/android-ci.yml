@@ -2,9 +2,9 @@ name: Pik Android CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main]
   pull_request:
-    branches: [main, develop]
+    branches: [main]
 
 env:
   GIT_DEFAULT_HASH: sha256
@@ -18,7 +18,7 @@ jobs:
         with:
           node-version: 24
       - name: Run Backend API & HTTP Contract Tests
-        run: node --test backend/api/test/*.test.mjs
+        run: node --test --test-timeout=20000 backend/api/test/*.test.mjs
 
   android-build-and-test:
     runs-on: ubuntu-latest
@@ -29,11 +29,13 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.11.1'
+      - name: Ensure Gradle Wrapper Executable
+        run: chmod +x gradlew
       - name: Run Unit Tests
-        run: gradle testDebugUnitTest --stacktrace
+        run: ./gradlew testDebugUnitTest --stacktrace
+      - name: Run Android Lint
+        run: ./gradlew :app:lintDebug --stacktrace
       - name: Assemble Debug APK
-        run: gradle :app:assembleDebug --stacktrace
+        run: ./gradlew :app:assembleDebug --stacktrace
       - name: Build Release App Bundle
-        run: gradle :app:bundleRelease --stacktrace
+        run: ./gradlew :app:bundleRelease --stacktrace

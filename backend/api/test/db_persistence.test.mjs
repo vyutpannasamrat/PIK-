@@ -30,7 +30,7 @@ test("support tickets persist across server restarts via local durable repositor
     assert.equal(healthRes.status, 200);
     const healthJson = await healthRes.json();
     assert.equal(healthJson.data.status, "ok");
-    assert.equal(healthJson.data.persistenceMode, "local_durable_file");
+    assert.equal(healthJson.data.persistenceMode, "local_durable_file_dev_only");
     assert.equal(typeof healthJson.data.redisConfigured, "boolean");
 
     const createRes = await fetch(`http://127.0.0.1:${port1}/api/v1/support/tickets`, {

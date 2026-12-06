@@ -36,6 +36,7 @@ import com.pik.core.navigation.PikTopLevelTab
 import com.pik.core.security.SecureScreenFlag
 import com.pik.feature.authentication.AuthScreen
 import com.pik.feature.chat.ChatThreadScreen
+import com.pik.feature.chat.InboxScreen
 import com.pik.feature.connection.ConnectionPortalScreen
 import com.pik.feature.discovery.DiscoverScreen
 import com.pik.feature.expenses.DuoWalletScreen
@@ -96,7 +97,10 @@ private fun PikNavRoot(mainViewModel: MainViewModel) {
         }
         composable<PikRoute.InboxThread> { backStackEntry ->
             val route: PikRoute.InboxThread = backStackEntry.toRoute()
-            ChatThreadScreen(conversationId = route.conversationId)
+            ChatThreadScreen(
+                conversationId = route.conversationId,
+                onBack = { navController.popBackStack() },
+            )
         }
     }
 }
@@ -136,10 +140,13 @@ private fun PikMainShell(
             PikTopLevelTab.HOME -> HomeFeedScreen(modifier = modifier)
             PikTopLevelTab.DISCOVER -> DiscoverScreen(modifier = modifier)
             PikTopLevelTab.CREATE -> CreateHubScreen(
-                onOpenChat = { onOpenConversation("demo-thread") },
+                onOpenChat = { mainViewModel.selectTab(PikTopLevelTab.INBOX) },
                 modifier = modifier,
             )
-            PikTopLevelTab.INBOX -> ChatThreadScreen(modifier = modifier)
+            PikTopLevelTab.INBOX -> InboxScreen(
+                onOpenConversation = onOpenConversation,
+                modifier = modifier,
+            )
             PikTopLevelTab.EXPLORE -> ExploreScreen(modifier = modifier)
             PikTopLevelTab.YOU -> when (youSubScreen) {
                 YouSubScreen.ROOT -> YouDashboardScreen(
