@@ -1,0 +1,37 @@
+# PIK — Complete Feature Inventory
+
+- **Date**: 2026-12-07
+- **Branch**: `main`
+- **Taxonomy**: `NOT IMPLEMENTED` | `PARTIALLY IMPLEMENTED` | `UI ONLY` | `BACKEND ONLY` | `MOCK IMPLEMENTATION` | `IMPLEMENTED BUT NOT INTEGRATED` | `INTEGRATED BUT NOT TESTED` | `TEST FAILED` | `BLOCKED BY EXTERNAL DEPENDENCY` | `IMPLEMENTED AND VERIFIED`
+
+| Feature ID | Pillar / Layer | Feature Name | Android UI & VM | Backend & API | Database | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **F-01** | Infrastructure | Modular Android Repo & Gradle Catalog | `35` Gradle modules | N/A | N/A | **IMPLEMENTED AND VERIFIED** |
+| **F-02** | Pik Identity | Auth, Session & Keystore `TokenVault` | `AuthScreen`, `AuthViewModel`, `DefaultAuthRepository`, `PersistentAuthTokenProvider` | `auth.mjs` (`/api/v1/auth/*`, `/api/v1/consents`) | `users`, `user_sessions`, `consent_records` | **PARTIALLY IMPLEMENTED** (OTP/Passkey `BLOCKED BY EXTERNAL DEPENDENCY`; device E2E pending) |
+| **F-03** | Infrastructure | PostgreSQL Schema, Migrations & RLS | `PikDatabase` (Room) | `db.mjs`, `pg_adapter.mjs`, `pg_repositories.mjs` | `0001`–`0010` SQL (`7` relational domains + `7` `pik_domain_records` snapshots) | **PARTIALLY IMPLEMENTED** (live PG16 verified in CI) |
+| **F-04** | Infrastructure | Pik Design System & 6-Tab Navigation | `PikTheme`, `PikComponents`, `MainActivity` (`6` tabs + `16` You sub-screens) | N/A | N/A | **IMPLEMENTED AND VERIFIED** (build/lint; device launch pending) |
+| **F-05** | Pik Identity | Profile, 18+ Gate & Verification | `ProfileEditorScreen` (`ProfileViewModel`), `VerificationScreen` (`VerificationViewModel`) | `profile.mjs`, `auth.mjs` (`/api/v1/profiles/*`, `/api/v1/auth/verification/*`) | `user_profiles`, `users.age_eligible_18_plus` | **BLOCKED BY EXTERNAL DEPENDENCY** (DigiLocker/Yoti/Veriff KYC credentials) |
+| **F-06** | Pik Identity | Adaptive Questionnaire Engine | `ProfileEditorScreen` (`ProfileViewModel`) | `profile.mjs` (`/api/v1/questionnaire/*`) | `user_profiles` / `pik_domain_records` | **INTEGRATED BUT NOT TESTED** (on physical device) |
+| **F-07** | Discover | 3-Mode Discovery & Matching | `DiscoverScreen` (`DiscoverViewModel`), `MatchingScreen` (`MatchingViewModel`) | `discovery.mjs`, `matching.mjs` (`/api/v1/discovery`, `/api/v1/matches/*`) | `user_profiles` + `pik_domain_records` (`matching`) | **PARTIALLY IMPLEMENTED** |
+| **F-08** | Chat | Real-Time Messaging Engine (E2EE) | `InboxScreen`, `ChatThreadScreen` (`ChatViewModel`) | `chat.mjs` (`/api/v1/chat/*`) | `conversations`, `conversation_members`, `encrypted_messages` | **BLOCKED BY EXTERNAL DEPENDENCY** (`libsignal` live key server; device E2E pending) |
+| **F-09** | Social | Feed, Stories & Communities | `HomeFeedScreen` (`FeedViewModel`), `CommunitiesScreen` (`CommunitiesViewModel`), `StoriesScreen` (`StoriesViewModel`) | `social.mjs`, `media.mjs` (`/api/v1/social/*`) | `saveSocialRelational` + `pik_domain_records` | **PARTIALLY IMPLEMENTED** (object storage / media scan `BLOCKED BY EXTERNAL DEPENDENCY`) |
+| **F-10** | Chat / Calls | Audio & Video Calls (WebRTC) | `CallsScreen`, `WebRtcCallSignalling` | None | None | **BLOCKED BY EXTERNAL DEPENDENCY** (STUN/TURN/SFU relay credentials) |
+| **F-11** | Connect | Connection Portal & Rank State Machine | `ConnectionPortalScreen` (`ConnectionPortalViewModel`) | `connection.mjs` (`/api/v1/connections/rank`) | `pik_domain_records` | **INTEGRATED BUT NOT TESTED** (on physical device) |
+| **F-12** | Connect / Finance | DUO WALLET, Gifts & Settlement | `DuoWalletScreen` (`DuoWalletViewModel`), `GiftsScreen` (`GiftsViewModel`) | `finance.mjs`, `experiences.mjs` (`/api/v1/finance/*`, `/api/v1/gifts`) | `financial_expenses`, `financial_expense_shares` | **INTEGRATED BUT NOT TESTED** (on physical device; payment provider `BLOCKED`) |
+| **F-13** | Explore | Multi-Engine Recommendations | `ExploreScreen` (`ExploreViewModel`), `DiscoverScreen` | `experiences.mjs`, `discovery.mjs` | `pik_domain_records` | **INTEGRATED BUT NOT TESTED** |
+| **F-14** | Grow | Relationship Analytics *(Non-AI)* | `RelationshipInsightsScreen` (`RelationshipInsightsViewModel`) | `remaining_features.mjs` (`/api/v1/analytics/insights`) | Computed from persisted domains | **INTEGRATED BUT NOT TESTED** (strictly non-AI per `ADR-039`) |
+| **F-15** | Grow | Promises, Self-Care, Achievements & FCM | `PromisesScreen` (`PromisesViewModel`), `SelfCareScreen` (`SelfCareViewModel`), `AchievementsScreen` (`AchievementsViewModel`) | `promises.mjs`, `remaining_features.mjs` (`/api/v1/promises*`, `/api/v1/selfcare*`), `platform_services.mjs` | `pik_domain_records` (`features`, `platform`) | **PARTIALLY IMPLEMENTED** (FCM `google-services.json` `BLOCKED BY EXTERNAL DEPENDENCY`) |
+| **F-16** | Pik Trust | Safety, Moderation & Web Admin | `ConsentCentreScreen` (`SafetyViewModel`), `DefaultSafetyRepository` | `moderation.mjs`, `admin_ops.mjs` (`/api/v1/safety/*`, `/admin`) | `saveSafetyRelational` + `pik_domain_records` | **INTEGRATED BUT NOT TESTED** (on physical device) |
+| **F-17** | Infrastructure | Scale, Security & Observability | `NetworkEnvironmentValidator`, `CertificatePinner`, R8 | `observability_resilience.mjs` (`/api/v1/metrics`, `/api/v1/health`) | `pik_domain_records` | **BLOCKED BY EXTERNAL DEPENDENCY** (staging/prod SPKI pins & OWASP MASTG pen-test) |
+| **F-18** | Explore | Pik Celebrations & Experiences (`Module Y`) | `ExploreScreen` (`ExploreViewModel`) | `experiences.mjs` (`/api/v1/celebrations`) | `pik_domain_records` | **INTEGRATED BUT NOT TESTED** |
+| **F-19** | Explore | Experience Ecosystem (10 Concepts) | `ExploreScreen` (`ExploreViewModel`) | `experiences.mjs` (`/api/v1/experiences/*`) | `pik_domain_records` | **INTEGRATED BUT NOT TESTED** |
+| **F-20** | Pik Trust | Trust, Consent Centre & DSAR | `SettingsScreen` (`SettingsViewModel`), `ConsentCentreScreen` (`SafetyViewModel`) | `dsar.mjs`, `moderation.mjs` (`/api/v1/privacy/dsar/*`) | `pik_domain_records` + relational tombstones | **INTEGRATED BUT NOT TESTED** (on physical device) |
+| **F-21** | Pik Pulse | Unified Recommendation Engine | `PikPulseRanker` | `discovery.mjs`, `remaining_features.mjs` | Reads persisted profiles/safety | **INTEGRATED BUT NOT TESTED** |
+| **F-22** | Chat | Pik Chat 11/10 Experience | `ChatThreadScreen` (`ChatViewModel`), `ChatAttachmentViewModel` | `chat.mjs` | `encrypted_messages` | **INTEGRATED BUT NOT TESTED** |
+| **F-23** | Future (`ADR-016`) | Pik Events Ecosystem | None | None | None | **NOT IMPLEMENTED** *(Post-Final per `ADR-016`)* |
+| **F-24** | Future (`ADR-016`) | Pik Creator Studio | None | None | None | **NOT IMPLEMENTED** *(Post-Final per `ADR-016`)* |
+| **F-25** | Excluded (`ADR-039`) | ~~Pik Personal AI Assistant~~ | Excluded | Excluded | Excluded | **NOT IMPLEMENTED** *(Permanently Excluded per `ADR-039`)* |
+| **F-26** | Future (`ADR-016`) | Pik Safety Centre Expansion | None | None | None | **NOT IMPLEMENTED** *(Post-Final per `ADR-016`)* |
+| **F-27** | Future (`ADR-016`) | Pik Business & Partners | None | None | None | **NOT IMPLEMENTED** *(Post-Final per `ADR-016`)* |
+| **F-28** | Pik Trust | Human-Operated Customer Support | `HelpSupportScreen` (`SupportViewModel`) | `support.mjs` (`/api/v1/support/*`) | `support_tickets` | **INTEGRATED BUT NOT TESTED** (on physical device) |
+| **F-29** | Infrastructure | Feature Eligibility & Levels | `DefaultEligibilityRepository` | `eligibility.mjs` (`/api/v1/eligibility/evaluate`) | `pik_domain_records` | **BACKEND ONLY** (UI gating partial) |

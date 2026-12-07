@@ -3,7 +3,6 @@ package com.pik.feature.selfcare
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -13,10 +12,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,16 +25,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-
-private data class SelfCareHabitUi(
-    val title: String,
-    val progress: HabitProgress,
-)
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pik.core.designsystem.PikStateContainer
 
 @Composable
-fun SelfCareScreen(modifier: Modifier = Modifier) {
+fun SelfCareScreen(
+    viewModel: SelfCareViewModel = hiltViewModel(),
+    modifier: Modifier = Modifier,
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var habitName by remember { mutableStateOf("") }
-    var habits by remember { mutableStateOf<List<SelfCareHabitUi>>(emptyList()) }
+
+    LaunchedEffect(Unit) {
+        viewModel.loadHabits()
+    }
 
     Column(
         modifier = modifier.fillMaxSize().padding(16.dp),
@@ -54,71 +58,40 @@ fun SelfCareScreen(modifier: Modifier = Modifier) {
             modifier = Modifier.fillMaxWidth(),
         )
         Button(
-            onClick = {
-                if (habitName.isNotBlank()) {
-                    val trimmed = habitName.trim()
-                    habits = habits + SelfCareHabitUi(
-                        title = trimmed,
-                        progress = HabitProgress(habitId = "habit-${habits.size + 1}", completedDays = 0, isPaused = false),
-                    )
-                    habitName = ""
-                }
-            },
             enabled = habitName.isNotBlank(),
             modifier = Modifier
+                .fillMaxWidth()
                 .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                .semantics { contentDescription = "Add self-care habit" },
+                .semantics { contentDescription = "Log self-care habit" },
+            onClick = {
+                viewModel.logHabit(habitName)
+                habitName = ""
+            },
         ) {
-            Text("Add Habit")
+            Text("Log Calm Check-In")
         }
 
-        if (habits.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("No self-care habits added yet.")
+        PikStateContainer(
+            state = uiState,
+            onRetry = { viewModel.loadHabits() },
+        ) { data ->
+            data.statusMessage?.let { msg ->
+                Text(msg, style = MaterialTheme.typography.labelMedium)
             }
-        } else {
-            LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(habits, key = { it.progress.habitId }) { habit ->
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(habit.title, style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                "Check-ins: ${habit.progress.completedDays} · ${if (habit.progress.isPaused) "Paused" else "Active"}",
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(
-                                    enabled = !habit.progress.isPaused,
-                                    onClick = {
-                                        habits = habits.map {
-                                            if (it.progress.habitId == habit.progress.habitId) {
-                                                it.copy(progress = SoloModeHabitTracker.recordCompletion(it.progress))
-                                            } else {
-                                                it
-                                            }
-                                        }
-                                    },
-                                ) {
-                                    Text("Log Check-In")
-                                }
-                                OutlinedButton(
-                                    onClick = {
-                                        habits = habits.map {
-                                            if (it.progress.habitId == habit.progress.habitId) {
-                                                val next = if (it.progress.isPaused) {
-                                                    SoloModeHabitTracker.resumeHabit(it.progress)
-                                                } else {
-                                                    SoloModeHabitTracker.pauseHabit(it.progress)
-                                                }
-                                                it.copy(progress = next)
-                                            } else {
-                                                it
-                                            }
-                                        }
-                                    },
-                                ) {
-                                    Text(if (habit.progress.isPaused) "Resume" else "Pause")
-                                }
+            if (data.habits.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("No habits logged yet. Start gently.", style = MaterialTheme.typography.bodyMedium)
+                }
+            } else {
+                LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(data.habits, key = { it.id }) { h ->
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(h.title, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    "Completed: ${h.completedCount} · ${h.nonPunitiveNotice}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
                             }
                         }
                     }

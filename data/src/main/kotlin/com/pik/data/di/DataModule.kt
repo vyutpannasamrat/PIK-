@@ -8,6 +8,7 @@ import com.pik.data.discovery.DefaultMatchingRepository
 import com.pik.data.eligibility.DefaultEligibilityRepository
 import com.pik.data.financial.DefaultDuoExpenseRepository
 import com.pik.data.financial.DefaultExperienceRepository
+import com.pik.data.growth.DefaultGrowthRepository
 import com.pik.data.notifications.DefaultFcmTokenRepository
 import com.pik.data.profile.DefaultProfileRepository
 import com.pik.core.notifications.FcmTokenRepository
@@ -23,6 +24,7 @@ import com.pik.domain.discovery.MatchingRepository
 import com.pik.domain.eligibility.EligibilityRepository
 import com.pik.domain.financial.DuoExpenseRepository
 import com.pik.domain.financial.ExperienceRepository
+import com.pik.domain.growth.GrowthRepository
 import com.pik.domain.profile.ProfileRepository
 import com.pik.domain.safety.SafetyRepository
 import com.pik.domain.settings.SettingsAndAnalyticsRepository
@@ -91,6 +93,10 @@ abstract class DataModule {
     @Binds
     @Singleton
     abstract fun bindSupportRepository(impl: DefaultSupportRepository): SupportRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindGrowthRepository(impl: DefaultGrowthRepository): GrowthRepository
 
     @Binds
     @Singleton

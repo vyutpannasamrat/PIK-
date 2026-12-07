@@ -13,53 +13,61 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pik.core.designsystem.PikStateContainer
 import com.pik.domain.connection.ConnectionRank
-import com.pik.domain.connection.ConnectionState
 import com.pik.domain.connection.ConnectionStatus
 
 @Composable
-fun ConnectionPortalScreen(modifier: Modifier = Modifier) {
-    var state by remember {
-        mutableStateOf(
-            ConnectionState("conn-1", ConnectionRank.FRIEND, ConnectionStatus.ACTIVE, false, false),
-        )
-    }
+fun ConnectionPortalScreen(
+    viewModel: ConnectionPortalViewModel = hiltViewModel(),
+    modifier: Modifier = Modifier,
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     Column(
         modifier = modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("Connection Portal", style = MaterialTheme.typography.headlineSmall)
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Stage: ${state.currentRank.name.replace('_', ' ')}", style = MaterialTheme.typography.titleMedium)
-                Text("Material: ${state.currentRank.materialTier.name.replace('_', ' ')}", style = MaterialTheme.typography.bodySmall)
-                Text("Status: ${state.status.name} · Discovery Paused: ${state.externalDiscoveryPaused}", style = MaterialTheme.typography.bodySmall)
+        PikStateContainer(
+            state = uiState,
+            onRetry = {},
+        ) { data ->
+            val state = data.state
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Stage: ${state.currentRank.name.replace('_', ' ')}", style = MaterialTheme.typography.titleMedium)
+                    Text("Material: ${state.currentRank.materialTier.name.replace('_', ' ')}", style = MaterialTheme.typography.bodySmall)
+                    Text("Status: ${state.status.name} · Discovery Paused: ${state.externalDiscoveryPaused}", style = MaterialTheme.typography.bodySmall)
+                    data.statusMessage?.let { msg ->
+                        Text(msg, style = MaterialTheme.typography.labelMedium)
+                    }
+                }
             }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
-                enabled = state.status == ConnectionStatus.ACTIVE,
-                onClick = {
-                    state = ConnectionRankStateMachine.applyMutualRankChange(
-                        state,
-                        ConnectionRank.BEST_FRIEND,
-                        bothConfirmed = true,
-                    )
-                },
-            ) {
-                Text("Mutual: Best Friend")
-            }
-            OutlinedButton(
-                enabled = state.status == ConnectionStatus.ACTIVE,
-                onClick = { state = ConnectionRankStateMachine.endConnectionToBreakupArchive(state) },
-            ) {
-                Text("Archive Breakup")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    enabled = state.status == ConnectionStatus.ACTIVE,
+                    onClick = {
+                        viewModel.requestRankTransition(
+                            userA = "me",
+                            userB = "partner",
+                            targetRank = ConnectionRank.BEST_FRIEND,
+                            bothConfirmed = true,
+                        )
+                    },
+                ) {
+                    Text("Mutual: Best Friend")
+                }
+                OutlinedButton(
+                    enabled = state.status == ConnectionStatus.ACTIVE,
+                    onClick = { viewModel.archiveBreakup() },
+                ) {
+                    Text("Archive Breakup")
+                }
             }
         }
     }

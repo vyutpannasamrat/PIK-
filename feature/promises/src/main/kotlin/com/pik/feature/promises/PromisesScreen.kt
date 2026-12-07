@@ -3,6 +3,7 @@ package com.pik.feature.promises
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -12,9 +13,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,24 +27,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.pik.domain.commitments.RecurrenceRule
-import java.time.Instant
-import java.util.UUID
-
-private data class PromiseUiItem(
-    val id: String,
-    val title: String,
-    val userTimezone: String,
-    val nextDueFormatted: String,
-    val completed: Boolean,
-)
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pik.core.designsystem.PikStateContainer
 
 @Composable
-fun PromisesScreen(modifier: Modifier = Modifier) {
+fun PromisesScreen(
+    viewModel: PromisesViewModel = hiltViewModel(),
+    modifier: Modifier = Modifier,
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var title by remember { mutableStateOf("") }
-    var everyDaysText by remember { mutableStateOf("4") }
-    var promises by remember { mutableStateOf<List<PromiseUiItem>>(emptyList()) }
-    var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        viewModel.loadPromises()
+    }
 
     Column(
         modifier = modifier.fillMaxSize().padding(16.dp),
@@ -59,61 +59,49 @@ fun PromisesScreen(modifier: Modifier = Modifier) {
             label = { Text("Promise title") },
             modifier = Modifier.fillMaxWidth(),
         )
-        OutlinedTextField(
-            value = everyDaysText,
-            onValueChange = { everyDaysText = it },
-            label = { Text("Repeat every N days") },
-            modifier = Modifier.fillMaxWidth(),
-        )
-        errorMsg?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-
         Button(
-            onClick = {
-                val days = everyDaysText.toLongOrNull()
-                if (title.isBlank() || days == null || days <= 0L) {
-                    errorMsg = "Enter a valid promise title and positive recurrence days."
-                } else {
-                    errorMsg = null
-                    val nextDueMs = PromiseRecurrenceCalculator.nextDueUtcMs(
-                        currentDueUtcMs = System.currentTimeMillis(),
-                        rule = RecurrenceRule.CUSTOM,
-                        userTimezone = "Asia/Kolkata",
-                        customIntervalDays = days,
-                    )
-                    promises = promises + PromiseUiItem(
-                        id = UUID.randomUUID().toString(),
-                        title = title.trim(),
-                        userTimezone = "Asia/Kolkata",
-                        nextDueFormatted = nextDueMs?.let { Instant.ofEpochMilli(it).toString() } ?: "Once",
-                        completed = false,
-                    )
-                    title = ""
-                }
-            },
+            enabled = title.isNotBlank(),
             modifier = Modifier
+                .fillMaxWidth()
                 .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                 .semantics { contentDescription = "Create promise" },
+            onClick = {
+                viewModel.addPromise(title)
+                title = ""
+            },
         ) {
-            Text("Plant Promise")
+            Text("Create Promise")
         }
 
-        if (promises.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("No promises planted yet.")
+        PikStateContainer(
+            state = uiState,
+            onRetry = { viewModel.loadPromises() },
+        ) { data ->
+            data.statusMessage?.let { msg ->
+                Text(msg, style = MaterialTheme.typography.labelMedium)
             }
-        } else {
-            LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(promises, key = { it.id }) { p ->
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(p.title, style = MaterialTheme.typography.titleMedium)
-                            Text("Timezone: ${p.userTimezone} · Next due: ${p.nextDueFormatted}", style = MaterialTheme.typography.bodySmall)
-                            Button(
-                                onClick = {
-                                    promises = promises.map { if (it.id == p.id) it.copy(completed = !it.completed) else it }
-                                },
+            if (data.promises.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("No promises yet. Plant your first commitment above.", style = MaterialTheme.typography.bodyMedium)
+                }
+            } else {
+                LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(data.promises, key = { it.id }) { p ->
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(if (p.completed) "Completed" else "Mark Kept")
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(p.title, style = MaterialTheme.typography.titleMedium)
+                                    Text("Timezone: ${p.userTimezone} · Status: ${p.status}", style = MaterialTheme.typography.bodySmall)
+                                }
+                                if (!p.completed) {
+                                    OutlinedButton(onClick = { viewModel.completePromise(p.id) }) {
+                                        Text("Complete")
+                                    }
+                                }
                             }
                         }
                     }

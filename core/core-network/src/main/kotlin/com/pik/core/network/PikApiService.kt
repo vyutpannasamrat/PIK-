@@ -151,6 +151,94 @@ data class SupportTicketsPayloadDto(
 )
 
 @Serializable
+data class PromiseDto(
+    val id: String,
+    val title: String,
+    val recurrenceRule: String = "NONE",
+    val userTimezone: String = "Asia/Kolkata",
+    val status: String = "ACTIVE",
+    val completed: Boolean = false,
+    val createdAt: String = "",
+)
+
+@Serializable
+data class PromisesListPayloadDto(
+    val promises: List<PromiseDto> = emptyList(),
+)
+
+@Serializable
+data class CreatePromiseRequestDto(
+    val title: String,
+    val recurrenceRule: String = "NONE",
+    val userTimezone: String = "Asia/Kolkata",
+)
+
+@Serializable
+data class RespondPromiseRequestDto(
+    val promiseId: String,
+    val action: String,
+)
+
+@Serializable
+data class SelfCareHabitDto(
+    val id: String,
+    val title: String,
+    val completedCount: Int = 1,
+    val nonPunitiveNotice: String = "",
+    val createdAt: String = "",
+)
+
+@Serializable
+data class AchievementBadgeDto(
+    val code: String,
+    val title: String,
+    val earnedAt: String = "",
+)
+
+@Serializable
+data class SelfCarePayloadDto(
+    val habits: List<SelfCareHabitDto> = emptyList(),
+    val achievements: List<AchievementBadgeDto> = emptyList(),
+)
+
+@Serializable
+data class LogHabitRequestDto(
+    val title: String,
+)
+
+@Serializable
+data class LogHabitResponseDto(
+    val habit: SelfCareHabitDto,
+    val achievements: List<AchievementBadgeDto> = emptyList(),
+)
+
+@Serializable
+data class ConnectionRankPayloadDto(
+    val id: String,
+    val userA: String,
+    val userB: String,
+    val currentRank: String,
+    val status: String = "ACTIVE",
+)
+
+@Serializable
+data class ConnectionRankRequestDto(
+    val connection: ConnectionRankPayloadDto,
+    val targetRank: String,
+    val bothConfirmed: Boolean,
+    val confirmExclusive: Boolean = false,
+)
+
+@Serializable
+data class ConnectionRankResponseDto(
+    val id: String = "",
+    val currentRank: String = "",
+    val status: String = "ACTIVE",
+    val exclusiveConfirmed: Boolean = false,
+    val externalDiscoveryPaused: Boolean = false,
+)
+
+@Serializable
 data class ProfilePhotoDto(
     val id: String,
     val objectKey: String,
@@ -950,4 +1038,24 @@ interface PikApiService {
     suspend fun createSupportTicket(
         @Body request: CreateSupportTicketRequestDto,
     ): ApiEnvelopeDto<SupportTicketDto>
+
+    @GET("/api/v1/promises")
+    suspend fun getPromises(): ApiEnvelopeDto<PromisesListPayloadDto>
+
+    @POST("/api/v1/promises/create")
+    suspend fun createPromise(@Body request: CreatePromiseRequestDto): ApiEnvelopeDto<PromiseDto>
+
+    @POST("/api/v1/promises/respond")
+    suspend fun respondPromise(@Body request: RespondPromiseRequestDto): ApiEnvelopeDto<PromiseDto>
+
+    @GET("/api/v1/selfcare")
+    suspend fun getSelfCareAndAchievements(): ApiEnvelopeDto<SelfCarePayloadDto>
+
+    @POST("/api/v1/selfcare/habits")
+    suspend fun logSelfCareHabit(@Body request: LogHabitRequestDto): ApiEnvelopeDto<LogHabitResponseDto>
+
+    @POST("/api/v1/connections/rank")
+    suspend fun transitionConnectionRank(
+        @Body request: ConnectionRankRequestDto,
+    ): ApiEnvelopeDto<ConnectionRankResponseDto>
 }
