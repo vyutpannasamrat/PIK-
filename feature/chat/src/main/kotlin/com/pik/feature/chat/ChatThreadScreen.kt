@@ -135,7 +135,7 @@ fun ChatThreadScreen(
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        items(messages, key = { it.id }) { msg ->
+                        items(messages, key = { it.id }, contentType = { "chat_message" }) { msg ->
                             val selectedReaction = localReactions[msg.id] ?: msg.reactions.values.firstOrNull()
                             Card(modifier = Modifier.fillMaxWidth()) {
                                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

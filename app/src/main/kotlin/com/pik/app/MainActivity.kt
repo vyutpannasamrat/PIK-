@@ -1,5 +1,6 @@
 package com.pik.app
 
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -73,6 +74,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         SecureScreenFlag.enable(this) // REM-013: Prevent screenshots/recents leakage on sensitive screens
         enableEdgeToEdge()
+        preferHighRefreshRate()
         setContent {
             PikTheme {
                 PikNavRoot(mainViewModel = mainViewModel)
@@ -308,6 +310,21 @@ private fun CreateHubScreen(
             modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
         ) {
             Text(stringResource(R.string.start_pik_chat_moment))
+        }
+    }
+}
+
+private fun ComponentActivity.preferHighRefreshRate() {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        val activeDisplay = display ?: return
+        val currentMode = activeDisplay.mode
+        val highestMode = activeDisplay.supportedModes
+            .filter { it.physicalWidth == currentMode.physicalWidth && it.physicalHeight == currentMode.physicalHeight }
+            .maxByOrNull { it.refreshRate }
+        if (highestMode != null && highestMode.modeId != currentMode.modeId) {
+            val params = window.attributes
+            params.preferredDisplayModeId = highestMode.modeId
+            window.attributes = params
         }
     }
 }

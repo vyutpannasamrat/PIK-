@@ -106,7 +106,7 @@ fun HomeFeedScreen(
             }
 
             if (data.posts.isNotEmpty()) {
-                items(data.posts, key = { it.id }) { post ->
+                items(data.posts, key = { it.id }, contentType = { "feed_post" }) { post ->
                     var commentInput by remember(post.id) { mutableStateOf("") }
                     PikSurfaceCard {
                         Text("${post.authorId} · ${post.audience.name}", style = MaterialTheme.typography.titleSmall)

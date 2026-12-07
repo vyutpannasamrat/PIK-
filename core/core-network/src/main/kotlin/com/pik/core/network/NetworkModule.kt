@@ -7,6 +7,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import kotlinx.serialization.json.Json
 import okhttp3.CertificatePinner
+import okhttp3.ConnectionPool
 import okhttp3.ConnectionSpec
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
@@ -102,6 +103,8 @@ object NetworkModule {
 
         val builder = OkHttpClient.Builder()
             .connectionSpecs(listOf(tlsSpec))
+            .connectionPool(ConnectionPool(5, 5, TimeUnit.MINUTES))
+            .retryOnConnectionFailure(true)
             .addInterceptor(correlationInterceptor)
             .addInterceptor(AuthInterceptor(tokenProvider))
             .connectTimeout(15, TimeUnit.SECONDS)

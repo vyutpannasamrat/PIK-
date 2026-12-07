@@ -1,4 +1,5 @@
 import http from "node:http";
+import { gzipSync } from "node:zlib";
 import { pathToFileURL } from "node:url";
 import { randomUUID } from "node:crypto";
 import { errorResponse, okResponse, SlidingWindowRateLimiter, withZeroTrustGuard } from "./middleware.mjs";
@@ -52,17 +53,22 @@ function parseJsonBody(req) {
   });
 }
 
-function sendJson(res, responseObj, corsOrigin) {
+function sendJson(res, responseObj, corsOrigin, req = null) {
+  const jsonText = responseObj.body === null ? "" : JSON.stringify(responseObj.body);
+  const acceptEncoding = String(req?.headers?.["accept-encoding"] ?? "");
+  const shouldGzip = jsonText.length >= 1024 && /\bgzip\b/i.test(acceptEncoding);
+  const payload = shouldGzip ? gzipSync(Buffer.from(jsonText, "utf8")) : jsonText;
   const headers = {
     "Content-Type": "application/json; charset=utf-8",
     "Access-Control-Allow-Origin": corsOrigin,
     "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Correlation-Id",
     "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
     "X-Content-Type-Options": "nosniff",
+    ...(shouldGzip ? { "Content-Encoding": "gzip", Vary: "Accept-Encoding" } : {}),
     ...(responseObj.headers ?? {}),
   };
   res.writeHead(responseObj.status, headers);
-  res.end(JSON.stringify(responseObj.body));
+  res.end(payload);
 }
 
 /**
@@ -506,7 +512,7 @@ export function createPikHttpServer({
       const result = await handler(handlerReq);
       await repository.flushPendingWrites?.();
       metrics.recordRequest(performance.now() - t0, result.status);
-      return sendJson(res, result, corsOrigin);
+      return sendJson(res, result, corsOrigin, req);
     } catch (err) {
       const isConflict = err?.code === "VERSION_CONFLICT";
       const isSchema = err?.code === "INVALID_DOMAIN_RECORD_SCHEMA";
