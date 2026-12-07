@@ -20,6 +20,16 @@ data class StoredSessionTokens(
 )
 
 /**
+ * Abstraction over Keystore-encrypted token persistence so network providers
+ * can be unit-tested with deterministic doubles without hardware Keystore.
+ */
+interface TokenVault {
+    suspend fun saveTokens(tokens: StoredSessionTokens)
+    suspend fun readTokens(): StoredSessionTokens?
+    suspend fun clear()
+}
+
+/**
  * Keystore-encrypted session token storage backed by Preferences DataStore (SEC-02 / REM-003).
  * Tokens are encrypted with KeystoreCryptoManager before persistence so raw JWTs/refresh tokens
  * are never written to disk in plaintext.
@@ -28,8 +38,8 @@ data class StoredSessionTokens(
 class SecureTokenStore @Inject constructor(
     @ApplicationContext private val context: Context,
     private val keystoreCryptoManager: KeystoreCryptoManager,
-) {
-    suspend fun saveTokens(tokens: StoredSessionTokens) {
+) : TokenVault {
+    override suspend fun saveTokens(tokens: StoredSessionTokens) {
         val encAccess = encryptString(tokens.accessToken)
         val encRefresh = encryptString(tokens.refreshToken)
         val encFamily = encryptString(tokens.tokenFamilyId)
@@ -40,7 +50,7 @@ class SecureTokenStore @Inject constructor(
         }
     }
 
-    suspend fun readTokens(): StoredSessionTokens? {
+    override suspend fun readTokens(): StoredSessionTokens? {
         return context.secureTokenDataStore.data.map { prefs ->
             val encAccess = prefs[KEY_ACCESS] ?: return@map null
             val encRefresh = prefs[KEY_REFRESH] ?: return@map null
@@ -55,7 +65,7 @@ class SecureTokenStore @Inject constructor(
         }.first()
     }
 
-    suspend fun clear() {
+    override suspend fun clear() {
         context.secureTokenDataStore.edit { it.clear() }
     }
 

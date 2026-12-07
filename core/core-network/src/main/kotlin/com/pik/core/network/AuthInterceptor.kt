@@ -1,11 +1,10 @@
 package com.pik.core.network
 
-import com.pik.core.security.SecureTokenStore
 import com.pik.core.security.StoredSessionTokens
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
+import com.pik.core.security.TokenVault
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okhttp3.Interceptor
 import okhttp3.Response
 import javax.inject.Inject
@@ -23,6 +22,7 @@ fun interface AuthTokenProvider {
  */
 interface MutableAuthTokenProvider : AuthTokenProvider {
     suspend fun persistSessionTokens(accessToken: String, refreshToken: String, tokenFamilyId: String)
+    suspend fun currentRefreshToken(): String?
     suspend fun clearSessionTokens()
 }
 
@@ -34,16 +34,23 @@ class InMemoryAuthTokenProvider @Inject constructor() : MutableAuthTokenProvider
     @Volatile
     private var token: String? = null
 
+    @Volatile
+    private var refresh: String? = null
+
     fun setToken(accessToken: String?) {
         token = accessToken?.takeIf { it.isNotBlank() }
     }
 
     override suspend fun persistSessionTokens(accessToken: String, refreshToken: String, tokenFamilyId: String) {
         setToken(accessToken)
+        refresh = refreshToken.takeIf { it.isNotBlank() }
     }
+
+    override suspend fun currentRefreshToken(): String? = refresh
 
     override suspend fun clearSessionTokens() {
         token = null
+        refresh = null
     }
 
     override fun currentAccessToken(): String? = token
@@ -51,42 +58,79 @@ class InMemoryAuthTokenProvider @Inject constructor() : MutableAuthTokenProvider
 
 /**
  * Keystore-backed persistent AuthTokenProvider (SEC-02 / REM-003).
- * Hydrates an in-memory volatile cache from SecureTokenStore so OkHttp interceptors
- * read the bearer token without blocking while persisting across process restarts.
+ * Synchronizes token reads/writes via Mutex and hydrates lazily on cold start so
+ * concurrent OkHttp requests never observe a partial state or stale null token.
  */
 @Singleton
 class PersistentAuthTokenProvider @Inject constructor(
-    private val secureTokenStore: SecureTokenStore,
+    private val tokenVault: TokenVault,
 ) : MutableAuthTokenProvider {
+    private val mutex = Mutex()
+
+    @Volatile
+    private var hydrated = false
+
     @Volatile
     private var cachedAccessToken: String? = null
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    init {
-        scope.launch {
-            if (cachedAccessToken == null) {
-                cachedAccessToken = secureTokenStore.readTokens()?.accessToken
+    @Volatile
+    private var cachedRefreshToken: String? = null
+
+    private suspend fun ensureHydrated() {
+        if (hydrated) return
+        mutex.withLock {
+            if (!hydrated) {
+                val stored = runCatching { tokenVault.readTokens() }.getOrNull()
+                cachedAccessToken = stored?.accessToken?.takeIf { it.isNotBlank() }
+                cachedRefreshToken = stored?.refreshToken?.takeIf { it.isNotBlank() }
+                hydrated = true
             }
         }
     }
 
     override suspend fun persistSessionTokens(accessToken: String, refreshToken: String, tokenFamilyId: String) {
-        cachedAccessToken = accessToken.takeIf { it.isNotBlank() }
-        secureTokenStore.saveTokens(
-            StoredSessionTokens(
-                accessToken = accessToken,
-                refreshToken = refreshToken,
-                tokenFamilyId = tokenFamilyId,
-            ),
-        )
+        mutex.withLock {
+            val cleanAccess = accessToken.takeIf { it.isNotBlank() }
+            val cleanRefresh = refreshToken.takeIf { it.isNotBlank() }
+            if (cleanAccess == null) {
+                cachedAccessToken = null
+                cachedRefreshToken = null
+                tokenVault.clear()
+            } else {
+                tokenVault.saveTokens(
+                    StoredSessionTokens(
+                        accessToken = cleanAccess,
+                        refreshToken = cleanRefresh.orEmpty(),
+                        tokenFamilyId = tokenFamilyId,
+                    ),
+                )
+                cachedAccessToken = cleanAccess
+                cachedRefreshToken = cleanRefresh
+            }
+            hydrated = true
+        }
+    }
+
+    override suspend fun currentRefreshToken(): String? {
+        ensureHydrated()
+        return cachedRefreshToken
     }
 
     override suspend fun clearSessionTokens() {
-        cachedAccessToken = null
-        secureTokenStore.clear()
+        mutex.withLock {
+            cachedAccessToken = null
+            cachedRefreshToken = null
+            hydrated = true
+            tokenVault.clear()
+        }
     }
 
-    override fun currentAccessToken(): String? = cachedAccessToken
+    override fun currentAccessToken(): String? {
+        if (!hydrated) {
+            runBlocking { ensureHydrated() }
+        }
+        return cachedAccessToken
+    }
 }
 
 /**

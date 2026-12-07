@@ -12,11 +12,19 @@ android {
     }
 
     defaultConfig {
+        val pikEnv = (project.findProperty("PIK_ENV") as String?)
+            ?.trim()
+            ?.lowercase()
+            ?.takeIf { it in setOf("local", "staging", "production") }
+            ?: "local"
+        val defaultLocalUrl = if (pikEnv == "local") "https://10.0.2.2:8443/" else ""
         val apiBaseUrl = (project.findProperty("PIK_API_BASE_URL") as String?)
+            ?.trim()
             ?.takeIf { it.isNotBlank() }
-            ?: "https://api.pik.internal/"
+            ?: defaultLocalUrl
         val tlsPinHost = (project.findProperty("PIK_TLS_PIN_HOST") as String?)?.trim().orEmpty()
         val tlsPinSha256 = (project.findProperty("PIK_TLS_PIN_SHA256") as String?)?.trim().orEmpty()
+        buildConfigField("String", "PIK_ENV", "\"$pikEnv\"")
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
         buildConfigField("String", "TLS_PIN_HOST", "\"$tlsPinHost\"")
         buildConfigField("String", "TLS_PIN_SHA256", "\"$tlsPinSha256\"")

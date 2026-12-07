@@ -37,7 +37,18 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideMutableAuthTokenProvider(impl: PersistentAuthTokenProvider): MutableAuthTokenProvider = impl
+    fun provideValidatedNetworkConfig(): ValidatedNetworkConfig =
+        NetworkEnvironmentValidator.validate(
+            environmentRaw = BuildConfig.PIK_ENV,
+            baseUrlRaw = BuildConfig.API_BASE_URL,
+            pinHost = BuildConfig.TLS_PIN_HOST,
+            pinSha256Csv = BuildConfig.TLS_PIN_SHA256,
+        ).requireOperational()
+
+    @Provides
+    @Singleton
+    fun provideMutableAuthTokenProvider(secureTokenStore: com.pik.core.security.SecureTokenStore): MutableAuthTokenProvider =
+        PersistentAuthTokenProvider(secureTokenStore)
 
     @Provides
     @Singleton
@@ -45,29 +56,24 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideOkHttpClient(tokenProvider: AuthTokenProvider): OkHttpClient {
-        val pins = if (BuildConfig.TLS_PIN_HOST.isNotBlank() && BuildConfig.TLS_PIN_SHA256.isNotBlank()) {
-            listOf(
-                CertificatePinConfig(
-                    host = BuildConfig.TLS_PIN_HOST,
-                    sha256Pins = BuildConfig.TLS_PIN_SHA256.split(",").map { it.trim() }.filter { it.isNotEmpty() },
-                ),
-            )
-        } else {
-            emptyList()
-        }
-        return buildOkHttpClient(
-            isDebug = BuildConfig.DEBUG,
-            pinConfigs = pins,
-            tokenProvider = tokenProvider,
-            logger = { /* No-op in release builds (SEC-09) */ },
-        )
-    }
+    fun provideOkHttpClient(
+        config: ValidatedNetworkConfig,
+        tokenProvider: AuthTokenProvider,
+    ): OkHttpClient = buildOkHttpClient(
+        isDebug = BuildConfig.DEBUG,
+        pinConfigs = config.pinConfigs,
+        tokenProvider = tokenProvider,
+        logger = { /* No-op in release builds (SEC-09) */ },
+    )
 
     @Provides
     @Singleton
-    fun provideRetrofit(okHttpClient: OkHttpClient, json: Json): Retrofit = Retrofit.Builder()
-        .baseUrl(BuildConfig.API_BASE_URL)
+    fun provideRetrofit(
+        config: ValidatedNetworkConfig,
+        okHttpClient: OkHttpClient,
+        json: Json,
+    ): Retrofit = Retrofit.Builder()
+        .baseUrl(config.baseUrl)
         .client(okHttpClient)
         .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
         .build()
@@ -116,6 +122,8 @@ object NetworkModule {
             val loggingInterceptor = HttpLoggingInterceptor { message ->
                 logger(sanitizeNetworkLog(message))
             }.apply {
+                redactHeader("Authorization")
+                redactHeader("Cookie")
                 level = HttpLoggingInterceptor.Level.HEADERS
             }
             builder.addInterceptor(loggingInterceptor)
