@@ -1,5 +1,6 @@
 package com.pik.core.designsystem
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,15 +37,24 @@ fun <T> PikStateContainer(
     modifier: Modifier = Modifier,
     content: @Composable (T) -> Unit,
 ) {
-    when (state) {
-        is PikUiState.Loading -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
+    val reduceMotion = rememberReduceMotion()
+    AnimatedContent(
+        targetState = state,
+        transitionSpec = { PikMotion.stateContentTransform(reduceMotion) },
+        contentKey = { it::class },
+        label = "PikStateContainer",
+        modifier = modifier,
+    ) { target ->
+        when (target) {
+            is PikUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+            is PikUiState.Success -> content(target.data)
+            is PikUiState.Empty -> CenteredMessage(target.title, target.hint)
+            is PikUiState.Error -> CenteredMessage("Something went wrong", target.message, onRetry)
+            is PikUiState.Offline -> CenteredMessage("Offline", target.cachedHint, onRetry)
+            is PikUiState.Disabled -> CenteredMessage("Unavailable", target.reason)
         }
-        is PikUiState.Success -> content(state.data)
-        is PikUiState.Empty -> CenteredMessage(state.title, state.hint, modifier = modifier)
-        is PikUiState.Error -> CenteredMessage("Something went wrong", state.message, onRetry, modifier)
-        is PikUiState.Offline -> CenteredMessage("Offline", state.cachedHint, onRetry, modifier)
-        is PikUiState.Disabled -> CenteredMessage("Unavailable", state.reason, modifier = modifier)
     }
 }
 

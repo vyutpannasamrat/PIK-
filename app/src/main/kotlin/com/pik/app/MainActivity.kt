@@ -6,6 +6,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +22,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -30,7 +33,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.pik.core.designsystem.PikMotion
 import com.pik.core.designsystem.PikTheme
+import com.pik.core.designsystem.rememberReduceMotion
 import com.pik.core.navigation.PikRoute
 import com.pik.core.navigation.PikTopLevelTab
 import com.pik.core.security.SecureScreenFlag
@@ -79,7 +84,15 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun PikNavRoot(mainViewModel: MainViewModel) {
     val navController = rememberNavController()
-    NavHost(navController = navController, startDestination = PikRoute.Auth) {
+    val reduceMotion = rememberReduceMotion()
+    NavHost(
+        navController = navController,
+        startDestination = PikRoute.Auth,
+        enterTransition = { PikMotion.forwardEnter(reduceMotion) },
+        exitTransition = { PikMotion.forwardExit(reduceMotion) },
+        popEnterTransition = { PikMotion.popEnter(reduceMotion) },
+        popExitTransition = { PikMotion.popExit(reduceMotion) },
+    ) {
         composable<PikRoute.Auth> {
             AuthScreen(onContinueToOnboarding = { navController.navigate(PikRoute.Onboarding) })
         }
@@ -121,6 +134,8 @@ private fun PikMainShell(
 
     val selectedTab = PikTopLevelTab.entries.firstOrNull { it.name == selectedTabName } ?: PikTopLevelTab.HOME
     val youSubScreen = YouSubScreen.entries.firstOrNull { it.name == youSubScreenName } ?: YouSubScreen.ROOT
+    val reduceMotion = rememberReduceMotion()
+    val haptic = LocalHapticFeedback.current
 
     BackHandler(enabled = selectedTab == PikTopLevelTab.YOU && youSubScreen != YouSubScreen.ROOT) {
         mainViewModel.openYouSubScreen(YouSubScreen.ROOT) // REM-063
@@ -132,7 +147,10 @@ private fun PikMainShell(
                 PikTopLevelTab.entries.forEach { tab ->
                     NavigationBarItem(
                         selected = tab == selectedTab,
-                        onClick = { mainViewModel.selectTab(tab) },
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            mainViewModel.selectTab(tab)
+                        },
                         icon = { Text(tab.label.take(1)) },
                         label = { Text(tab.label) },
                         modifier = Modifier.semantics { contentDescription = "Tab ${tab.label}" },
@@ -142,7 +160,12 @@ private fun PikMainShell(
         },
     ) { innerPadding ->
         val modifier = Modifier.fillMaxSize().padding(innerPadding)
-        when (selectedTab) {
+        Crossfade(
+            targetState = selectedTab,
+            animationSpec = PikMotion.tabAnimationSpec(reduceMotion),
+            label = "PikMainTabCrossfade",
+        ) { activeTab ->
+            when (activeTab) {
             PikTopLevelTab.HOME -> HomeFeedScreen(modifier = modifier)
             PikTopLevelTab.DISCOVER -> DiscoverScreen(modifier = modifier)
             PikTopLevelTab.CREATE -> CreateHubScreen(
@@ -243,6 +266,7 @@ private fun PikMainShell(
                     )
                 }
             }
+        }
         }
     }
 }
