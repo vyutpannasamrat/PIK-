@@ -19,7 +19,7 @@ import { createRealtimeService, createRealtimeStore } from "./realtime.mjs";
 import { createPlatformServices, createPlatformStore } from "./platform_services.mjs";
 import { createAdminOpsService, createAdminStore } from "./admin_ops.mjs";
 import { ADMIN_CONSOLE_HTML } from "./admin_console_html.mjs";
-import { createMetricsRegistry, resolveEnvironmentConfig } from "./observability_resilience.mjs";
+import { createMetricsRegistry, resolveEnvironmentConfig, validateDeploymentConfig } from "./observability_resilience.mjs";
 import { createPersistenceRepository } from "./db.mjs";
 import { createAuthService, createAuthStore } from "./auth.mjs";
 import { createProfileService, createProfileStore } from "./profile.mjs";
@@ -75,13 +75,17 @@ function sendJson(res, responseObj, corsOrigin, req = null) {
  * Production-structured HTTP server for /api/v1/* (REM-011).
  */
 export function createPikHttpServer({
-  jwtSecret = process.env.SUPABASE_JWT_SECRET,
-  corsOrigin = process.env.PIK_CORS_ORIGIN ?? "https://app.pik.internal",
+  env = process.env,
+  jwtSecret = env.SUPABASE_JWT_SECRET,
+  corsOrigin = env.PIK_CORS_ORIGIN ?? "https://app.pik.internal",
   rateLimiter = new SlidingWindowRateLimiter(60, 60_000),
-  repository = createPersistenceRepository(),
+  repository = createPersistenceRepository({ env }),
   allowVerificationWebhook = false,
   allowTestBillingWebhook = false,
+  smsOtpProvider = undefined,
+  kycProvider = undefined,
 } = {}) {
+  const envConfig = validateDeploymentConfig(env);
   const initialSafety = repository.loadSafetySnapshot?.() ?? null;
   const safetyStore = createSafetyStore(initialSafety ?? undefined);
   const safety = createSafetyService(safetyStore, {
@@ -142,7 +146,10 @@ export function createPikHttpServer({
   const authStore = createAuthStore(initialAuth ?? undefined);
   const auth = createAuthService(authStore, {
     jwtSecret: jwtSecret || "pik-local-dev-jwt-secret-change-in-prod",
+    env,
     allowVerificationWebhook,
+    smsOtpProvider,
+    kycProvider,
     onPersist: (store) => repository.saveAuthSnapshot?.(store),
   });
   const initialProfile = repository.loadProfileSnapshot?.() ?? null;
@@ -157,7 +164,6 @@ export function createPikHttpServer({
   });
   const dsarStore = createDsarStore(repository.loadDsarSnapshot?.() ?? undefined);
   const metrics = createMetricsRegistry();
-  const envConfig = resolveEnvironmentConfig();
   const dsar = createDsarService(dsarStore, {
     authStore,
     profileStore,
@@ -246,6 +252,8 @@ export function createPikHttpServer({
   const routes = new Map([
     ["POST /api/v1/auth/register", (req) => auth.handleRegister(req, { correlationId: req.headers?.["x-correlation-id"] || randomUUID() })],
     ["POST /api/v1/auth/login", (req) => auth.handleLogin(req, { correlationId: req.headers?.["x-correlation-id"] || randomUUID() })],
+    ["POST /api/v1/auth/otp/request", (req) => auth.handleRequestOtp(req, { correlationId: req.headers?.["x-correlation-id"] || randomUUID() })],
+    ["POST /api/v1/auth/otp/verify", (req) => auth.handleVerifyOtp(req, { correlationId: req.headers?.["x-correlation-id"] || randomUUID() })],
     ["POST /api/v1/auth/refresh", (req) => auth.handleRefreshSession(req, { correlationId: req.headers?.["x-correlation-id"] || randomUUID() })],
     ["POST /api/v1/auth/recovery/request", (req) => auth.handleRecoveryRequest(req, { correlationId: req.headers?.["x-correlation-id"] || randomUUID() })],
     ["POST /api/v1/auth/verification/webhook", (req) => auth.handleVerificationWebhook(req, { correlationId: req.headers?.["x-correlation-id"] || randomUUID() })],
@@ -454,6 +462,9 @@ export function createPikHttpServer({
             service: "pik-api",
             version: "v1",
             env: envConfig.appEnv,
+            deploymentMode: envConfig.deploymentMode,
+            smsOtpStatus: envConfig.smsOtpStatus,
+            kycStatus: envConfig.kycStatus,
             hydrated: !hydrationError && (repository.isHydrated?.() ?? true),
             ...(hydrationError ? { hydrationError: hydrationError.message } : {}),
             ...dbHealth,

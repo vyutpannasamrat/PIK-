@@ -1,0 +1,88 @@
+# PIK — Zero-Cost College Pilot Deployment & Deferral Guide
+
+**Status**: Active for controlled non-production college pilot  
+**Last Updated**: 2026-12-07
+
+---
+
+## 1. Environment Variable Reference
+
+| Variable | College Pilot Value | Production Requirement | Purpose |
+|---|---|---|---|
+| `PIK_ENV` | `local` / `staging` | `production` | Runtime environment (`local`, `test`, `staging`, `production`) |
+| `PIK_DEPLOYMENT_MODE` | `college_pilot` | `standard` (`college_pilot` forbidden) | Explicit deployment mode |
+| `PIK_PILOT_ELIGIBILITY_PROCESS` | `college_email_allowlist_and_18plus_dob` | N/A | Required in `college_pilot` to confirm approved eligibility workflow |
+| `PIK_PILOT_ALLOWLIST_DOMAINS` | e.g. `.edu,.ac.in` | Optional / empty | Restricts pilot registration to approved institutional domains |
+| `PIK_ALLOW_PILOT_TEST_OTP` | `false` (or `true` in local pilot only) | Forbidden (`false` enforced) | Enables isolated non-SMS per-request random test OTP |
+| `SMS_OTP_PROVIDER` | empty (`""`) | Required (e.g. `twilio`, `msg91`) | Paid SMS OTP vendor identifier |
+| `SMS_OTP_API_KEY` | empty (`""`) | Required | Paid SMS OTP vendor API key |
+| `KYC_PROVIDER_API_KEY` | empty (`""`) | Required | Paid KYC / 18+ age verification vendor API key |
+
+---
+
+## 2. Authentication Architecture (College Pilot vs Production)
+
+- **Active in College Pilot**: Email + password registration (`scrypt` salted hash), HS256 JWT access tokens (15 min TTL), rotating refresh tokens (14-day TTL with reuse family revocation), account lockout after failed attempts, session listing/revocation, and account deletion.
+- **Deferred in College Pilot (`SMS_OTP_PROVIDER` / `SMS_OTP_API_KEY` empty)**:
+  - `createSmsOtpProvider` (`backend/api/src/providers.mjs`) never calls any external SMS API and never returns a fake SMS delivery success.
+  - `POST /api/v1/auth/otp/request` returns `503 OTP_DEFERRED_IN_COLLEGE_PILOT` by default.
+  - If `PIK_ALLOW_PILOT_TEST_OTP=true` in non-production `college_pilot`, a random 6-digit per-request OTP (5-min TTL, max 5 attempts) can be issued locally and sets `phoneStatus = "PILOT_SELF_TESTED"` (`externallyVerified: false`). It **cannot** be enabled in production.
+  - Android `DefaultAuthRepository` keeps `requestOtp` / `verifyOtp` honestly gated without fake success responses.
+
+---
+
+## 3. Identity & KYC Architecture
+
+- **Provider Abstraction Preserved**: `createKycProvider` (`backend/api/src/providers.mjs`) and `AuthRepository.startAgeVerification()` / `getVerificationStatus()` preserve replaceable vendor boundaries.
+- **Strict 18+ Enforcement Preserved**: `handleRegister` continues to reject `< 18` DOBs (`403 UNDERAGE_RESTRICTED`).
+- **No Fake KYC Verification**: In `college_pilot`, `handleStartVerification` never calls paid KYC APIs, never sets `verificationStatus = "VERIFIED"`, and returns `kycVerified: false`, `deferred: true`, `ageVerificationType: "SELF_DECLARED_PILOT_ONLY"`.
+- **Mode Isolation Preserved**: `DATING` and `CASUAL` modes remain gated on `ageEligible18Plus === true` (`user.verificationStatus === "VERIFIED"`) in `backend/api/src/profile.mjs`, so self-declared pilot users are restricted to `FRIENDS` mode unless an approved verification outcome is recorded.
+
+---
+
+## 4. College Pilot Deployment Instructions
+
+1. Copy `.env.example` to `.env` (git-ignored) and set:
+   ```env
+   PIK_ENV=staging
+   PIK_DEPLOYMENT_MODE=college_pilot
+   PIK_PILOT_ELIGIBILITY_PROCESS=college_email_allowlist_and_18plus_dob
+   PIK_PILOT_ALLOWLIST_DOMAINS=.edu,.ac.in
+   SMS_OTP_PROVIDER=
+   SMS_OTP_API_KEY=
+   KYC_PROVIDER_API_KEY=
+   ```
+2. Provision `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWT_SECRET`, and `REDIS_REST_URL` / `REDIS_REST_TOKEN` (if using distributed rate limiting).
+3. Start the backend server (`node backend/api/src/server.mjs`) and verify `GET /api/v1/health` reports `"deploymentMode": "college_pilot"`, `"smsOtpStatus": "DEFERRED"`, and `"kycStatus": "DEFERRED"`.
+
+---
+
+## 5. Production Integration Prerequisites
+
+Production startup (`PIK_ENV=production` or `NODE_ENV=production`) **fails closed** in `validateDeploymentConfig` if any of the following are violated:
+1. `PIK_DEPLOYMENT_MODE` is `college_pilot` (`PRODUCTION_COLLEGE_PILOT_FORBIDDEN`).
+2. `PIK_ALLOW_PILOT_TEST_OTP` is `true` (`PRODUCTION_TEST_AUTH_FORBIDDEN`).
+3. `SMS_OTP_PROVIDER` / `SMS_OTP_API_KEY` are missing (`PRODUCTION_SMS_OTP_NOT_CONFIGURED`).
+4. `KYC_PROVIDER_API_KEY` is missing (`PRODUCTION_KYC_NOT_CONFIGURED`).
+5. PostgreSQL / Supabase DB is unconfigured (`PRODUCTION_DB_NOT_CONFIGURED`).
+
+---
+
+## 6. Security Limitations & Accepted Pilot Restrictions
+
+- **Self-declared age only**: Without a paid KYC vendor, 18+ age in `college_pilot` relies on DOB attestation + institutional email allowlist (`PIK_PILOT_ALLOWLIST_DOMAINS`). It is **not** independently verified.
+- **No SMS phone ownership verification**: Phone numbers submitted during `college_pilot` remain `DEFERRED_COLLEGE_PILOT` (or `PILOT_SELF_TESTED` in local test OTP mode) and are never marked `VERIFIED`.
+- **Dating & Casual modes blocked for unverified users**: Because self-declared DOB does not set `verificationStatus = "VERIFIED"`, `DATING` and `CASUAL` modes remain blocked unless independently verified.
+
+---
+
+## 7. Status Matrix
+
+| Capability | Status |
+|---|---|
+| `college_pilot` explicit config + production fail-closed guard | **Implemented & Tested** (`backend/api/test/college_pilot.test.mjs`) |
+| Email + password auth, JWT rotation, 18+ DOB gate, consents, moderation, E2EE | **Implemented & Tested** |
+| Provider-independent `createSmsOtpProvider` & `createKycProvider` abstractions | **Implemented & Tested** |
+| Live paid SMS OTP delivery | **Deferred** (Zero-cost pilot) / **Blocked** on vendor credentials for Production |
+| Live paid KYC / government ID 18+ verification | **Deferred** (Zero-cost pilot) / **Blocked** on vendor credentials for Production |
+| Production launch readiness | **Not Production-Ready** while `college_pilot` or deferred credentials apply |

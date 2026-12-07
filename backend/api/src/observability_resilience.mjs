@@ -3,17 +3,73 @@ import fs from "node:fs";
 import path from "node:path";
 
 const VALID_ENVS = new Set(["local", "test", "staging", "production"]);
+const VALID_DEPLOYMENT_MODES = new Set(["standard", "college_pilot"]);
 
 export function resolveEnvironmentConfig(env = process.env) {
   const appEnv = VALID_ENVS.has(env.PIK_ENV) ? env.PIK_ENV : env.NODE_ENV === "test" ? "test" : "local";
+  const rawMode = String(env.PIK_DEPLOYMENT_MODE ?? "").trim();
+  if (rawMode && !VALID_DEPLOYMENT_MODES.has(rawMode)) {
+    throw new Error(`INVALID_DEPLOYMENT_MODE: Unsupported PIK_DEPLOYMENT_MODE="${rawMode}".`);
+  }
+  const deploymentMode = rawMode || "standard";
+  const isProduction = appEnv === "production";
+  const isCollegePilot = deploymentMode === "college_pilot";
+  const smsOtpConfigured = Boolean(
+    (String(env.SMS_OTP_PROVIDER ?? "").trim() && String(env.SMS_OTP_API_KEY ?? "").trim()) ||
+      (String(env.PIK_OTP_PROVIDER_URL ?? "").trim() && String(env.PIK_OTP_PROVIDER_KEY ?? "").trim()),
+  );
+  const kycConfigured = Boolean(
+    String(env.KYC_PROVIDER_API_KEY ?? "").trim() ||
+      (String(env.PIK_AGE_VERIFICATION_PROVIDER_URL ?? "").trim() &&
+        String(env.PIK_AGE_VERIFICATION_API_KEY ?? "").trim()),
+  );
+  const pilotEligibilityProcess = String(env.PIK_PILOT_ELIGIBILITY_PROCESS ?? "").trim() || null;
+  const pilotAllowlistDomains = String(env.PIK_PILOT_ALLOWLIST_DOMAINS ?? "")
+    .split(",")
+    .map((d) => d.trim().toLowerCase())
+    .filter(Boolean);
+
   return {
     appEnv,
-    isProduction: appEnv === "production",
+    deploymentMode,
+    isProduction,
+    isCollegePilot,
     postgresConfigured: Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY),
     redisConfigured: Boolean(env.REDIS_REST_URL && env.REDIS_REST_TOKEN),
-    logLevel: appEnv === "production" ? "info" : "debug",
+    smsOtpConfigured,
+    kycConfigured,
+    smsOtpStatus: smsOtpConfigured ? "CONFIGURED" : isCollegePilot ? "DEFERRED" : "UNCONFIGURED",
+    kycStatus: kycConfigured ? "CONFIGURED" : isCollegePilot ? "DEFERRED" : "UNCONFIGURED",
+    pilotEligibilityProcess,
+    pilotAllowlistDomains,
+    allowPilotTestOtp: !isProduction && isCollegePilot && env.PIK_ALLOW_PILOT_TEST_OTP === "true",
+    logLevel: isProduction ? "info" : "debug",
     piiRedactionEnabled: true,
   };
+}
+
+export function validateDeploymentConfig(env = process.env) {
+  const cfg = resolveEnvironmentConfig(env);
+  if (cfg.isProduction) {
+    if (cfg.isCollegePilot) {
+      throw new Error("PRODUCTION_COLLEGE_PILOT_FORBIDDEN: college_pilot mode is forbidden in production.");
+    }
+    if (env.PIK_ALLOW_PILOT_TEST_OTP === "true") {
+      throw new Error("PRODUCTION_TEST_AUTH_FORBIDDEN: Test OTP authentication cannot be enabled in production.");
+    }
+    if (!cfg.smsOtpConfigured) {
+      throw new Error("PRODUCTION_SMS_OTP_NOT_CONFIGURED: SMS_OTP_PROVIDER and SMS_OTP_API_KEY are required in production.");
+    }
+    if (!cfg.kycConfigured) {
+      throw new Error("PRODUCTION_KYC_NOT_CONFIGURED: KYC_PROVIDER_API_KEY is required in production.");
+    }
+  }
+  if (cfg.isCollegePilot && !cfg.pilotEligibilityProcess) {
+    throw new Error(
+      "PILOT_ELIGIBILITY_PROCESS_REQUIRED: PIK_PILOT_ELIGIBILITY_PROCESS must be configured for college_pilot.",
+    );
+  }
+  return cfg;
 }
 
 export function createMetricsRegistry() {

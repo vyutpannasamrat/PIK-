@@ -1,5 +1,7 @@
-import { createHash, createHmac, randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomInt, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
 import { errorResponse, okResponse } from "./middleware.mjs";
+import { resolveEnvironmentConfig } from "./observability_resilience.mjs";
+import { createKycProvider, createSmsOtpProvider } from "./providers.mjs";
 
 const ACCESS_TOKEN_TTL_SEC = 900; // 15 minutes
 const REFRESH_TOKEN_TTL_MS = 14 * 24 * 60 * 60 * 1000; // 14 days
@@ -61,6 +63,7 @@ export function createAuthStore(initial = {}) {
     verificationsByUserId: toMap(initial.verificationsByUserId),
     onboardingByUserId: toMap(initial.onboardingByUserId),
     recoveryTokensByHash: toMap(initial.recoveryTokensByHash),
+    pilotOtpChallengesByDestination: toMap(initial.pilotOtpChallengesByDestination),
     auditEvents: Array.isArray(initial.auditEvents) ? [...initial.auditEvents] : [],
   };
 }
@@ -72,10 +75,13 @@ export function createAuthService(
     env = process.env,
     onPersist,
     allowVerificationWebhook = false,
+    smsOtpProvider = createSmsOtpProvider({ env }),
+    kycProvider = createKycProvider({ env }),
   } = {},
 ) {
-  const ageProviderConfigured = Boolean(env.PIK_AGE_VERIFICATION_PROVIDER_URL && env.PIK_AGE_VERIFICATION_API_KEY);
-  const otpProviderConfigured = Boolean(env.PIK_OTP_PROVIDER_URL && env.PIK_OTP_PROVIDER_KEY);
+  const envConfig = resolveEnvironmentConfig(env);
+  const ageProviderConfigured = kycProvider.isConfigured;
+  const otpProviderConfigured = smsOtpProvider.isConfigured;
 
   function persist() {
     onPersist?.(store);
@@ -173,6 +179,20 @@ export function createAuthService(
         return errorResponse(403, "UNDERAGE_RESTRICTED", "Pik is strictly 18+. Underage accounts cannot be activated.", correlationId);
       }
 
+      if (envConfig.isCollegePilot && envConfig.pilotAllowlistDomains.length > 0) {
+        const domainAllowed = envConfig.pilotAllowlistDomains.some((suffix) => email.endsWith(suffix));
+        if (!domainAllowed) {
+          audit(null, "PILOT_ALLOWLIST_BLOCKED", { emailHash: sha256(email) }, nowMs);
+          persist();
+          return errorResponse(
+            403,
+            "PILOT_ALLOWLIST_REQUIRED",
+            "College pilot registration is restricted to approved institutional email domains.",
+            correlationId,
+          );
+        }
+      }
+
       if (store.userIdByEmail.has(email)) {
         return errorResponse(409, "ACCOUNT_EXISTS", "Unable to register with these details.", correlationId);
       }
@@ -199,9 +219,18 @@ export function createAuthService(
       store.verificationsByUserId.set(userId, {
         userId,
         ageStatus: "PENDING",
+        identityStatus: envConfig.isCollegePilot && !ageProviderConfigured ? "DEFERRED_COLLEGE_PILOT" : "UNVERIFIED",
+        kycVerified: false,
         emailStatus: otpProviderConfigured ? "PENDING" : "UNCONFIGURED",
-        phoneStatus: phone ? (otpProviderConfigured ? "PENDING" : "UNCONFIGURED") : "NOT_PROVIDED",
+        phoneStatus: phone
+          ? otpProviderConfigured
+            ? "PENDING"
+            : envConfig.isCollegePilot
+              ? "DEFERRED_COLLEGE_PILOT"
+              : "UNCONFIGURED"
+          : "NOT_PROVIDED",
         providerConfigured: ageProviderConfigured,
+        deploymentMode: envConfig.deploymentMode,
         failureReason: null,
         updatedAt: new Date(nowMs).toISOString(),
       });
@@ -381,6 +410,89 @@ export function createAuthService(
       return okResponse(202, { accountStatus: record.accountStatus, deletionRequestedAt: record.deletionRequestedAt }, correlationId);
     },
 
+    async handleRequestOtp(req, { correlationId }) {
+      const destination = String(req.body?.destination ?? "").trim();
+      const nowMs = req.nowMs ?? Date.now();
+      if (!destination) {
+        return errorResponse(400, "VALIDATION_ERROR", "destination is required.", correlationId);
+      }
+      if (!otpProviderConfigured) {
+        if (!envConfig.allowPilotTestOtp) {
+          return errorResponse(
+            503,
+            envConfig.isCollegePilot ? "OTP_DEFERRED_IN_COLLEGE_PILOT" : "OTP_PROVIDER_UNCONFIGURED",
+            envConfig.isCollegePilot
+              ? "SMS OTP delivery is deferred in college_pilot. Use email/password authentication."
+              : "SMS OTP provider credentials are not configured.",
+            correlationId,
+          );
+        }
+        const code = String(randomInt(100_000, 1_000_000));
+        store.pilotOtpChallengesByDestination.set(destination, {
+          codeHash: sha256(code),
+          expiresAtMs: nowMs + 5 * 60 * 1000,
+          attemptsRemaining: 5,
+        });
+        audit(null, "PILOT_TEST_OTP_ISSUED", { destinationHash: sha256(destination) }, nowMs);
+        persist();
+        return okResponse(
+          202,
+          {
+            sent: false,
+            deferred: true,
+            pilotOnly: true,
+            phoneVerified: false,
+            expiresInSec: 300,
+            pilotTestCode: code,
+            notice: "Pilot-only local test OTP issued without SMS delivery. Phone is NOT externally verified.",
+          },
+          correlationId,
+        );
+      }
+
+      const code = String(randomInt(100_000, 1_000_000));
+      const delivery = await smsOtpProvider.sendOtp({ destination, code });
+      return okResponse(202, { ...delivery, phoneVerified: false }, correlationId);
+    },
+
+    handleVerifyOtp(req, { correlationId }) {
+      const destination = String(req.body?.destination ?? "").trim();
+      const code = String(req.body?.code ?? "").trim();
+      const nowMs = req.nowMs ?? Date.now();
+      if (!envConfig.allowPilotTestOtp) {
+        return errorResponse(
+          503,
+          envConfig.isCollegePilot ? "OTP_DEFERRED_IN_COLLEGE_PILOT" : "OTP_PROVIDER_UNCONFIGURED",
+          "SMS OTP verification is deferred or unconfigured; phone cannot be verified.",
+          correlationId,
+        );
+      }
+      const challenge = store.pilotOtpChallengesByDestination.get(destination);
+      if (!challenge || nowMs > challenge.expiresAtMs) {
+        return errorResponse(400, "OTP_EXPIRED_OR_MISSING", "Pilot OTP expired or not requested.", correlationId);
+      }
+      if (challenge.attemptsRemaining <= 0) {
+        return errorResponse(429, "OTP_ATTEMPTS_EXCEEDED", "Maximum pilot OTP attempts exceeded.", correlationId);
+      }
+      if (sha256(code) !== challenge.codeHash) {
+        challenge.attemptsRemaining -= 1;
+        persist();
+        return errorResponse(401, "INVALID_OTP", "Invalid pilot OTP code.", correlationId);
+      }
+      store.pilotOtpChallengesByDestination.delete(destination);
+      audit(null, "PILOT_TEST_OTP_VERIFIED", { destinationHash: sha256(destination) }, nowMs);
+      persist();
+      return okResponse(
+        200,
+        {
+          pilotAuthenticated: true,
+          phoneStatus: "PILOT_SELF_TESTED",
+          externallyVerified: false,
+        },
+        correlationId,
+      );
+    },
+
     handleStartVerification(req, { correlationId, user }) {
       const nowMs = req.nowMs ?? Date.now();
       const verification = store.verificationsByUserId.get(user.userId);
@@ -389,16 +501,28 @@ export function createAuthService(
       }
       if (!ageProviderConfigured) {
         verification.ageStatus = "PENDING";
+        verification.identityStatus = envConfig.isCollegePilot ? "DEFERRED_COLLEGE_PILOT" : "UNVERIFIED";
+        verification.kycVerified = false;
         verification.providerConfigured = false;
         verification.updatedAt = new Date(nowMs).toISOString();
-        audit(user.userId, "VERIFICATION_PROVIDER_UNCONFIGURED", {}, nowMs);
+        audit(
+          user.userId,
+          envConfig.isCollegePilot ? "KYC_DEFERRED_COLLEGE_PILOT" : "VERIFICATION_PROVIDER_UNCONFIGURED",
+          {},
+          nowMs,
+        );
         persist();
         return okResponse(
           202,
           {
             status: "PENDING",
             providerConfigured: false,
-            notice: "Age verification vendor credentials are not configured (BLOCKED for production).",
+            deferred: envConfig.isCollegePilot,
+            kycVerified: false,
+            ageVerificationType: envConfig.isCollegePilot ? "SELF_DECLARED_PILOT_ONLY" : "UNCONFIGURED",
+            notice: envConfig.isCollegePilot
+              ? "Paid KYC/identity verification is deferred in college_pilot. Self-declared 18+ DOB is NOT independently verified."
+              : "Age verification vendor credentials are not configured (BLOCKED for production).",
           },
           correlationId,
         );
