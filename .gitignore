@@ -20,4 +20,6 @@ captures/
 .env
 .env.*
 !.env.example
+pik.secrets.env
+*.secrets.env
 google-services.json

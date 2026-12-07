@@ -500,6 +500,8 @@ export function createPikHttpServer({
         ? payload.body
         : payload;
     const handlerReq = {
+      method: req.method,
+      path: url.pathname,
       headers: req.headers,
       query: Object.fromEntries(url.searchParams.entries()),
       ...payload,

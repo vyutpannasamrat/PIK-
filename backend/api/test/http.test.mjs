@@ -147,3 +147,33 @@ test("REM-012 RedisRestRateLimiter enforces window cap via REST pipeline", async
   assert.equal(await limiter.allow("u1"), true);
   assert.equal(await limiter.allow("u1"), false);
 });
+
+test("withZeroTrustGuard deduplicates POST mutations by Idempotency-Key header", async () => {
+  const { withZeroTrustGuard, okResponse } = await import("../src/middleware.mjs");
+  let executions = 0;
+  const guarded = withZeroTrustGuard(
+    (req, { correlationId }) => {
+      executions += 1;
+      return okResponse(201, { created: executions }, correlationId);
+    },
+  );
+
+  const first = guarded({
+    method: "POST",
+    path: "/api/v1/finance/expenses",
+    headers: { "idempotency-key": "idem-header-1" },
+    authUser: { userId: "u-idem" },
+  });
+  const second = guarded({
+    method: "POST",
+    path: "/api/v1/finance/expenses",
+    headers: { "idempotency-key": "idem-header-1" },
+    authUser: { userId: "u-idem" },
+  });
+
+  assert.equal(first.status, 201);
+  assert.equal(second.status, 201);
+  assert.equal(executions, 1);
+  assert.equal(second.body.data.created, 1);
+  assert.equal(second.headers["X-Idempotency-Replayed"], "true");
+});

@@ -60,10 +60,12 @@ object NetworkModule {
     fun provideOkHttpClient(
         config: ValidatedNetworkConfig,
         tokenProvider: AuthTokenProvider,
+        requestGovernor: ApiRequestGovernor,
     ): OkHttpClient = buildOkHttpClient(
         isDebug = BuildConfig.DEBUG,
         pinConfigs = config.pinConfigs,
         tokenProvider = tokenProvider,
+        requestGovernor = requestGovernor,
         logger = { /* No-op in release builds (SEC-09) */ },
     )
 
@@ -88,6 +90,7 @@ object NetworkModule {
         isDebug: Boolean,
         pinConfigs: List<CertificatePinConfig>,
         tokenProvider: AuthTokenProvider = AuthTokenProvider { null },
+        requestGovernor: ApiRequestGovernor = ApiRequestGovernor(),
         logger: (String) -> Unit,
     ): OkHttpClient {
         val tlsSpec = ConnectionSpec.Builder(ConnectionSpec.MODERN_TLS)
@@ -104,9 +107,10 @@ object NetworkModule {
         val builder = OkHttpClient.Builder()
             .connectionSpecs(listOf(tlsSpec))
             .connectionPool(ConnectionPool(5, 5, TimeUnit.MINUTES))
-            .retryOnConnectionFailure(true)
+            .retryOnConnectionFailure(false)
             .addInterceptor(correlationInterceptor)
             .addInterceptor(AuthInterceptor(tokenProvider))
+            .addInterceptor(requestGovernor)
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
             .writeTimeout(20, TimeUnit.SECONDS)

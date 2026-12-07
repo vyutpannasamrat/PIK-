@@ -76,12 +76,41 @@ export class SlidingWindowRateLimiter {
   }
 }
 
+export class IdempotencyStore {
+  constructor(ttlMs = 15 * 60_000, maxEntries = 5_000) {
+    this.ttlMs = ttlMs;
+    this.maxEntries = maxEntries;
+    this.entries = new Map();
+  }
+
+  get(key, nowMs = Date.now()) {
+    const entry = this.entries.get(key);
+    if (!entry) return null;
+    if (nowMs >= entry.expiresAtMs) {
+      this.entries.delete(key);
+      return null;
+    }
+    return entry.response;
+  }
+
+  set(key, response, nowMs = Date.now()) {
+    if (this.entries.size >= this.maxEntries) {
+      const oldestKey = this.entries.keys().next().value;
+      if (oldestKey !== undefined) this.entries.delete(oldestKey);
+    }
+    this.entries.set(key, { response, expiresAtMs: nowMs + this.ttlMs });
+  }
+}
+
+const defaultIdempotencyStore = new IdempotencyStore();
+const MUTATING_HTTP_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
 /**
  * Zero-Trust request guard (AGENTS.md Section 4, ADR-018, REM-035):
  * Enforces correlation ID, authenticated user context (via verified JWT when jwtSecret is configured),
- * and rate limiting.
+ * rate limiting, and header-level Idempotency-Key deduplication on mutations.
  */
-export function withZeroTrustGuard(handler, { rateLimiter, jwtSecret } = {}) {
+export function withZeroTrustGuard(handler, { rateLimiter, jwtSecret, idempotencyStore = defaultIdempotencyStore } = {}) {
   return (req) => {
     const correlationId = req.headers?.["x-correlation-id"] || randomUUID();
     let user = null;
@@ -100,6 +129,33 @@ export function withZeroTrustGuard(handler, { rateLimiter, jwtSecret } = {}) {
     if (rateLimiter && !rateLimiter.allow(user.userId, req.nowMs)) {
       return errorResponse(429, "RATE_LIMITED", "Too many requests.", correlationId);
     }
+
+    const method = String(req.method ?? "GET").toUpperCase();
+    const idemKey = req.headers?.["idempotency-key"] || req.headers?.["Idempotency-Key"];
+    if (idemKey && MUTATING_HTTP_METHODS.has(method)) {
+      const cacheKey = `${user.userId}:${method}:${req.path ?? ""}:${String(idemKey)}`;
+      const cached = idempotencyStore.get(cacheKey, req.nowMs);
+      if (cached) {
+        return {
+          ...cached,
+          headers: { ...(cached.headers ?? {}), "X-Correlation-Id": correlationId, "X-Idempotency-Replayed": "true" },
+        };
+      }
+      const res = handler(req, { correlationId, user });
+      if (res && typeof res.then === "function") {
+        return res.then((resolved) => {
+          if (resolved && resolved.status >= 200 && resolved.status < 500) {
+            idempotencyStore.set(cacheKey, resolved, req.nowMs);
+          }
+          return resolved;
+        });
+      }
+      if (res && res.status >= 200 && res.status < 500) {
+        idempotencyStore.set(cacheKey, res, req.nowMs);
+      }
+      return res;
+    }
+
     return handler(req, { correlationId, user });
   };
 }
