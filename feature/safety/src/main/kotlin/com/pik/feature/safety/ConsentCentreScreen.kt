@@ -31,10 +31,11 @@ import com.pik.core.designsystem.PikTextField
 @Composable
 fun ConsentCentreScreen(
     viewModel: SafetyViewModel = hiltViewModel(),
+    consentViewModel: ConsentViewModel = hiltViewModel(),
     modifier: Modifier = Modifier,
 ) {
-    val stateHolder = remember { SafetyConsentStateHolder() }
-    val consents by stateHolder.consents.collectAsStateWithLifecycle()
+    val consents by consentViewModel.consents.collectAsStateWithLifecycle()
+    val consentNotice by consentViewModel.consentNotice.collectAsStateWithLifecycle()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var blockInput by remember { mutableStateOf("") }
 
@@ -48,6 +49,9 @@ fun ConsentCentreScreen(
     ) {
         Text("Consent & Safety Centre", style = MaterialTheme.typography.headlineSmall)
         Text("All sensitive permissions default OFF. Withdraw consent anytime.", style = MaterialTheme.typography.bodySmall)
+        consentNotice?.let { msg ->
+            Text(msg, style = MaterialTheme.typography.labelMedium)
+        }
         consents.values.forEach { pref ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -57,7 +61,7 @@ fun ConsentCentreScreen(
                 Text(pref.scope.name.replace('_', ' '), style = MaterialTheme.typography.bodyMedium)
                 Switch(
                     checked = pref.granted,
-                    onCheckedChange = { stateHolder.setConsent(pref.scope, it) },
+                    onCheckedChange = { consentViewModel.setConsent(pref.scope, it) },
                 )
             }
         }
