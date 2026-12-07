@@ -52,6 +52,16 @@ export function createMediaService(
     return total;
   }
 
+  function matchesDeclaredMagicBytes(mimeType, magicBytesHex) {
+    if (!magicBytesHex) return true;
+    const hex = String(magicBytesHex).replace(/\s+/g, "").toLowerCase();
+    if (mimeType === "image/jpeg") return hex.startsWith("ffd8ff");
+    if (mimeType === "image/png") return hex.startsWith("89504e470d0a1a0a");
+    if (mimeType === "image/webp") return hex.startsWith("52494646") && hex.slice(16, 24) === "57454250";
+    if (mimeType === "video/mp4") return hex.slice(8, 16) === "66747970";
+    return false;
+  }
+
   return {
     handleRequestUploadUrl(req, { correlationId, user }) {
       const { purpose, mimeType, sizeBytes, visibility = "PRIVATE", allowedViewerIds = [] } = req.body ?? {};
@@ -103,10 +113,15 @@ export function createMediaService(
     },
 
     handleCompleteUpload(req, { correlationId, user }) {
-      const { mediaId } = req.body ?? {};
+      const { mediaId, magicBytesHex } = req.body ?? {};
       const obj = store.objectsById.get(mediaId);
       if (!obj) return errorResponse(404, "MEDIA_NOT_FOUND", "Media object not found.", correlationId);
       if (obj.ownerUserId !== user.userId) return errorResponse(403, "FORBIDDEN", "Not media owner.", correlationId);
+      if (!matchesDeclaredMagicBytes(obj.mimeType, magicBytesHex)) {
+        obj.status = "REJECTED_MIME_MISMATCH";
+        persist();
+        return errorResponse(415, "MIME_MAGIC_MISMATCH", "Uploaded magic bytes do not match declared MIME type.", correlationId);
+      }
       obj.status = "READY";
       obj.metadataStripped = true;
       obj.thumbnailKey = `thumb_${obj.id}.webp`;
