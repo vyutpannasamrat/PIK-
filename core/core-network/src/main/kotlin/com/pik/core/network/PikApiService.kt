@@ -524,6 +524,29 @@ data class DeleteMessageRequestDto(
 )
 
 @Serializable
+data class UploadPreKeyBundleRequestDto(
+    val identityKeyPublicB64: String,
+    val signedPreKeyPublicB64: String,
+    val signedPreKeySignatureB64: String,
+    val oneTimePreKeys: List<String> = emptyList(),
+)
+
+@Serializable
+data class UploadPreKeyBundleResponseDto(
+    val uploaded: Boolean,
+    val availableOneTimePreKeys: Int,
+)
+
+@Serializable
+data class PreKeyBundleDto(
+    val userId: String,
+    val identityKeyPublicB64: String,
+    val signedPreKeyPublicB64: String,
+    val signedPreKeySignatureB64: String,
+    val oneTimePreKey: String? = null,
+)
+
+@Serializable
 data class BlockedUsersPayloadDto(
     val blockedUserIds: List<String>,
 )
@@ -928,6 +951,12 @@ interface PikApiService {
 
     @POST("/api/v1/chat/messages/delete")
     suspend fun deleteChatMessage(@Body request: DeleteMessageRequestDto): ApiEnvelopeDto<ChatMessageDto>
+
+    @POST("/api/v1/keys/prekeys")
+    suspend fun uploadPreKeyBundle(@Body request: UploadPreKeyBundleRequestDto): ApiEnvelopeDto<UploadPreKeyBundleResponseDto>
+
+    @GET("/api/v1/keys/prekeys")
+    suspend fun fetchPreKeyBundle(@Query("userId") userId: String): ApiEnvelopeDto<PreKeyBundleDto>
 
     @POST("/api/v1/safety/block")
     suspend fun safetyBlockUser(@Body request: BlockUserRequestDto): ApiEnvelopeDto<BlockedUsersPayloadDto>

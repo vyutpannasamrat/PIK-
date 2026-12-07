@@ -11,6 +11,7 @@ import com.pik.core.network.UpdateMessageStateRequestDto
 import com.pik.domain.chat.ChatConversation
 import com.pik.domain.chat.ChatMessage
 import com.pik.domain.chat.ChatRepository
+import com.pik.domain.chat.E2eeCipher
 import com.pik.domain.chat.MessageDeliveryState
 import com.pik.domain.safety.ModerationCase
 import com.pik.domain.safety.SafetyReportRequest
@@ -21,6 +22,7 @@ import javax.inject.Singleton
 @Singleton
 class DefaultChatRepository @Inject constructor(
     private val apiService: PikApiService,
+    private val e2eeCipher: E2eeCipher,
 ) : ChatRepository {
 
     override suspend fun listConversations(): Result<List<ChatConversation>> = runCatching {
@@ -30,7 +32,37 @@ class DefaultChatRepository @Inject constructor(
     }
 
     override suspend fun getMessages(conversationId: String): Result<List<ChatMessage>> = runCatching {
-        apiService.getChatMessages(conversationId).data.messages.map { it.toDomain() }
+        apiService.getChatMessages(conversationId).data.messages.map { dto ->
+            val decrypted = if (dto.deletedForAll) {
+                "[Message deleted]"
+            } else if (dto.ciphertextB64.isNotBlank()) {
+                e2eeCipher.decryptForConversation(conversationId, dto.ciphertextB64).getOrDefault("")
+            } else {
+                ""
+            }
+            dto.toDomain(decryptedBody = decrypted)
+        }
+    }
+
+    override suspend fun sendMessage(
+        conversationId: String,
+        members: List<String>,
+        clientIdempotencyKey: String,
+        plaintext: String,
+    ): Result<ChatMessage> = runCatching {
+        e2eeCipher.ensureDevicePreKeysPublished()
+        members.firstOrNull()?.let { peerId ->
+            e2eeCipher.establishSessionWithPeer(conversationId, peerId)
+        }
+        val ciphertextB64 = e2eeCipher.encryptForConversation(conversationId, plaintext).getOrThrow()
+        apiService.sendChatMessage(
+            SendChatMessageRequestDto(
+                conversationId = conversationId,
+                conversationMembers = members,
+                clientIdempotencyKey = clientIdempotencyKey,
+                ciphertextB64 = ciphertextB64,
+            ),
+        ).data.toDomain(decryptedBody = plaintext)
     }
 
     override suspend fun sendEncryptedMessage(
@@ -58,13 +90,17 @@ class DefaultChatRepository @Inject constructor(
         apiService.deleteChatMessage(DeleteMessageRequestDto(messageId)).data.toDomain()
     }
 
-    private fun ChatMessageDto.toDomain(): ChatMessage = ChatMessage(
+    private fun ChatMessageDto.toDomain(decryptedBody: String? = null): ChatMessage = ChatMessage(
         id = id,
         conversationId = conversationId,
         senderId = senderId,
         clientIdempotencyKey = clientIdempotencyKey,
         sequenceNumber = sequenceNumber,
-        decryptedBody = if (deletedForAll) "[Message deleted]" else "",
+        decryptedBody = when {
+            deletedForAll -> "[Message deleted]"
+            decryptedBody != null -> decryptedBody
+            else -> ""
+        },
         deliveryState = MessageDeliveryState.entries.firstOrNull { it.name == deliveryState }
             ?: MessageDeliveryState.SENT,
         createdAtEpochMs = System.currentTimeMillis(),

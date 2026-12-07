@@ -39,7 +39,7 @@ class ChatViewModelTest {
     fun `sendMessage and deleteMessage update thread state`() = runTest {
         val sent = ChatMessage("m1", "c1", "u1", "k1", 1L, "", MessageDeliveryState.SENT, emptyMap(), 100L)
         val deleted = sent.copy(deletedForAll = true, decryptedBody = "[Message deleted]")
-        coEvery { chatRepo.sendEncryptedMessage("c1", listOf("u1", "u2"), any(), any()) } returns Result.success(sent)
+        coEvery { chatRepo.sendMessage("c1", listOf("u1", "u2"), any(), "Hello") } returns Result.success(sent)
         coEvery { chatRepo.deleteMessage("m1") } returns Result.success(deleted)
 
         val vm = ChatViewModel(chatRepo)

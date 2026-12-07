@@ -2,6 +2,7 @@ package com.pik.data.di
 
 import com.pik.data.auth.DefaultAuthRepository
 import com.pik.data.chat.DefaultChatRepository
+import com.pik.data.chat.DefaultE2eeCipher
 import com.pik.data.chat.DefaultSafetyRepository
 import com.pik.data.discovery.DefaultDiscoveryRepository
 import com.pik.data.discovery.DefaultMatchingRepository
@@ -19,6 +20,7 @@ import com.pik.data.system.DefaultSystemHealthRepository
 import com.pik.data.system.SystemHealthRepository
 import com.pik.domain.auth.AuthRepository
 import com.pik.domain.chat.ChatRepository
+import com.pik.domain.chat.E2eeCipher
 import com.pik.domain.discovery.DiscoveryRepository
 import com.pik.domain.discovery.MatchingRepository
 import com.pik.domain.eligibility.EligibilityRepository
@@ -101,4 +103,8 @@ abstract class DataModule {
     @Binds
     @Singleton
     abstract fun bindSystemHealthRepository(impl: DefaultSystemHealthRepository): SystemHealthRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindE2eeCipher(impl: DefaultE2eeCipher): E2eeCipher
 }

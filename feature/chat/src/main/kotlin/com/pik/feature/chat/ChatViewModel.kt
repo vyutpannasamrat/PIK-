@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import java.util.Base64
 import java.util.UUID
 import javax.inject.Inject
 
@@ -71,14 +70,13 @@ class ChatViewModel @Inject constructor(
 
     fun sendMessage(conversationId: String, members: List<String>, plaintextForLocalCipher: String) {
         if (plaintextForLocalCipher.isBlank()) return
-        val ciphertextB64 = Base64.getEncoder().encodeToString(plaintextForLocalCipher.toByteArray())
         val prev = current()
         viewModelScope.launch {
-            chatRepository.sendEncryptedMessage(
+            chatRepository.sendMessage(
                 conversationId = conversationId,
                 members = members,
                 clientIdempotencyKey = UUID.randomUUID().toString(),
-                ciphertextB64 = ciphertextB64,
+                plaintext = plaintextForLocalCipher,
             ).onSuccess { saved ->
                 _uiState.value = PikUiState.Success(
                     prev.copy(messages = prev.messages + saved, statusMessage = "Sent"),

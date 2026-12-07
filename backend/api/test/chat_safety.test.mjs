@@ -149,3 +149,43 @@ test("persistent chat, delivery/read states, deletion, blocking, reporting, and 
     assert.ok(logs.some((l) => l.action === "MODERATION_DECISION" && l.actorId === "mod-human-1"));
   });
 });
+
+test("E2EE prekey bundle upload and atomic one-time prekey consumption", async () => {
+  await withServer(async (baseUrl, jwtSecret) => {
+    const aliceToken = signJwt("alice-prekey", jwtSecret);
+    const bobToken = signJwt("bob-prekey", jwtSecret);
+
+    const uploadRes = await fetch(`${baseUrl}/api/v1/keys/prekeys`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${bobToken}` },
+      body: JSON.stringify({
+        identityKeyPublicB64: "ik-bob",
+        signedPreKeyPublicB64: "spk-bob",
+        signedPreKeySignatureB64: "sig-bob",
+        oneTimePreKeys: ["opk-1", "opk-2"],
+      }),
+    });
+    assert.equal(uploadRes.status, 201);
+    assert.equal((await uploadRes.json()).data.availableOneTimePreKeys, 2);
+
+    const fetch1 = await fetch(`${baseUrl}/api/v1/keys/prekeys?userId=bob-prekey`, {
+      headers: { Authorization: `Bearer ${aliceToken}` },
+    });
+    assert.equal(fetch1.status, 200);
+    const body1 = (await fetch1.json()).data;
+    assert.equal(body1.identityKeyPublicB64, "ik-bob");
+    assert.equal(body1.oneTimePreKey, "opk-1");
+
+    const fetch2 = await fetch(`${baseUrl}/api/v1/keys/prekeys?userId=bob-prekey`, {
+      headers: { Authorization: `Bearer ${aliceToken}` },
+    });
+    assert.equal(fetch2.status, 200);
+    assert.equal((await fetch2.json()).data.oneTimePreKey, "opk-2");
+
+    const fetch3 = await fetch(`${baseUrl}/api/v1/keys/prekeys?userId=bob-prekey`, {
+      headers: { Authorization: `Bearer ${aliceToken}` },
+    });
+    assert.equal(fetch3.status, 200);
+    assert.equal((await fetch3.json()).data.oneTimePreKey, null);
+  });
+});

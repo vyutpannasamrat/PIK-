@@ -53,9 +53,22 @@ data class ChatConversation(
     val updatedAt: String,
 )
 
+interface E2eeCipher {
+    suspend fun ensureDevicePreKeysPublished(): Result<Unit>
+    suspend fun establishSessionWithPeer(conversationId: String, peerUserId: String): Result<Unit>
+    suspend fun encryptForConversation(conversationId: String, plaintext: String): Result<String>
+    suspend fun decryptForConversation(conversationId: String, ciphertextBase64: String): Result<String>
+}
+
 interface ChatRepository {
     suspend fun listConversations(): Result<List<ChatConversation>>
     suspend fun getMessages(conversationId: String): Result<List<ChatMessage>>
+    suspend fun sendMessage(
+        conversationId: String,
+        members: List<String>,
+        clientIdempotencyKey: String,
+        plaintext: String,
+    ): Result<ChatMessage>
     suspend fun sendEncryptedMessage(
         conversationId: String,
         members: List<String>,
