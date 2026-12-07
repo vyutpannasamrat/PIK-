@@ -1,5 +1,6 @@
 package com.pik.feature.settings
 
+import android.app.Activity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,8 +16,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -24,6 +29,7 @@ import com.pik.core.designsystem.PikPrimaryButton
 import com.pik.core.designsystem.PikSecondaryButton
 import com.pik.core.designsystem.PikStateContainer
 import com.pik.core.designsystem.PikSurfaceCard
+import com.pik.core.security.SecureScreenFlag
 
 @Composable
 fun SettingsScreen(
@@ -32,6 +38,10 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val activity = LocalContext.current as? Activity
+    var secureScreenEnabled by remember {
+        mutableStateOf(activity?.let { SecureScreenFlag.isEnabled(it) } ?: true)
+    }
 
     LaunchedEffect(Unit) {
         viewModel.loadSettings()
@@ -44,6 +54,23 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text("Settings, Privacy & Accessibility", style = MaterialTheme.typography.headlineSmall)
+
+            PikSurfaceCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Screenshot Protection (FLAG_SECURE)", style = MaterialTheme.typography.titleMedium)
+                    Switch(
+                        checked = secureScreenEnabled,
+                        onCheckedChange = { enabled ->
+                            secureScreenEnabled = enabled
+                            activity?.let { SecureScreenFlag.setEnabled(it, enabled) }
+                        },
+                    )
+                }
+            }
 
             PikSurfaceCard {
                 Text("Notification Mode", style = MaterialTheme.typography.titleMedium)

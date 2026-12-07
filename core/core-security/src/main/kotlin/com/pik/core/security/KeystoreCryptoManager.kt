@@ -27,24 +27,28 @@ class KeystoreCryptoManager @Inject constructor(
 ) {
     private val keyStore: KeyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
 
-    fun encrypt(alias: String, plaintext: ByteArray): ByteArray {
+    fun encrypt(alias: String, plaintext: ByteArray, aad: ByteArray? = null): ByteArray {
         val secretKey = getOrCreateAesKey(alias)
+        val iv = generateGcmIv()
         val cipher = Cipher.getInstance(TRANSFORMATION)
-        // Android Keystore enforces randomized encryption internally when randomizedEncryptionRequired = true.
-        cipher.init(Cipher.ENCRYPT_MODE, secretKey)
-        val iv = cipher.iv
-        require(iv.size == GCM_IV_BYTES) { "Expected $GCM_IV_BYTES-byte GCM IV, got ${iv.size}" }
+        cipher.init(Cipher.ENCRYPT_MODE, secretKey, GCMParameterSpec(GCM_TAG_BITS, iv))
+        if (aad != null && aad.isNotEmpty()) {
+            cipher.updateAAD(aad)
+        }
         val ciphertext = cipher.doFinal(plaintext)
         return iv + ciphertext
     }
 
-    fun decrypt(alias: String, payload: ByteArray): ByteArray {
+    fun decrypt(alias: String, payload: ByteArray, aad: ByteArray? = null): ByteArray {
         require(payload.size > GCM_IV_BYTES + GCM_TAG_BYTES) { "Invalid encrypted payload" }
         val iv = payload.copyOfRange(0, GCM_IV_BYTES)
         val ciphertext = payload.copyOfRange(GCM_IV_BYTES, payload.size)
         val secretKey = getOrCreateAesKey(alias)
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.DECRYPT_MODE, secretKey, GCMParameterSpec(GCM_TAG_BITS, iv))
+        if (aad != null && aad.isNotEmpty()) {
+            cipher.updateAAD(aad)
+        }
         return cipher.doFinal(ciphertext)
     }
 
@@ -78,6 +82,7 @@ class KeystoreCryptoManager @Inject constructor(
         )
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setRandomizedEncryptionRequired(false)
             .setKeySize(256)
 
         if (requireStrongBox && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -94,5 +99,13 @@ class KeystoreCryptoManager @Inject constructor(
         private const val GCM_IV_BYTES = 12
         private const val GCM_TAG_BYTES = 16
         private const val GCM_TAG_BITS = 128
+        private val secureRandom = SecureRandom()
+
+        fun generateGcmIv(): ByteArray {
+            val iv = ByteArray(GCM_IV_BYTES)
+            secureRandom.nextBytes(iv)
+            require(iv.any { it != 0.toByte() }) { "Generated GCM IV must not be all zeros" }
+            return iv
+        }
     }
 }

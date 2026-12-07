@@ -5,3 +5,7 @@
 android {
     namespace = "com.pik.feature.settings"
 }
+
+dependencies {
+    implementation(projects.core.security)
+}

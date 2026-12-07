@@ -15,4 +15,11 @@ object SecureScreenFlag {
     fun disable(activity: Activity) {
         activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
+
+    fun isEnabled(activity: Activity): Boolean =
+        (activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE) != 0
+
+    fun setEnabled(activity: Activity, enabled: Boolean) {
+        if (enabled) enable(activity) else disable(activity)
+    }
 }
