@@ -19,6 +19,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,6 +28,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.pik.core.designsystem.PikUiState
 
 /**
  * Customer-facing Help & Support screen (`You → Settings → Help & Support`, F-28 / ADR-039).
@@ -36,14 +40,20 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun HelpSupportScreen(
     onOpenConsentCentre: () -> Unit = {},
+    viewModel: SupportViewModel = hiltViewModel(),
     modifier: Modifier = Modifier,
 ) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val supportData = (uiState as? PikUiState.Success)?.data ?: SupportUiData()
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf(SupportCategory.ACCOUNT_LOGIN) }
     var categoryExpanded by remember { mutableStateOf(false) }
     var subject by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
-    var tickets by remember { mutableStateOf<List<SupportTicketSummary>>(emptyList()) }
+
+    LaunchedEffect(Unit) {
+        viewModel.loadTickets()
+    }
 
     val faqs = remember {
         listOf(
@@ -162,20 +172,18 @@ fun HelpSupportScreen(
                             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             .semantics { contentDescription = "Submit support ticket" },
                         onClick = {
-                            val nextNum = 1001 + tickets.size
-                            tickets = tickets + SupportTicketSummary(
-                                ticketId = "local-$nextNum",
-                                ticketNumber = "PIK-SUP-$nextNum",
-                                category = selectedCategory,
-                                subject = subject.trim(),
-                                status = SupportTicketStatus.SUBMITTED,
-                                assignedHumanAgentName = null,
-                            )
+                            viewModel.submitTicket(selectedCategory, subject, description)
                             subject = ""
                             description = ""
                         },
                     ) {
                         Text("Submit Support Ticket")
+                    }
+                    supportData.statusMessage?.let { msg ->
+                        Text(msg, style = MaterialTheme.typography.labelMedium)
+                    }
+                    if (uiState is PikUiState.Error) {
+                        Text((uiState as PikUiState.Error).message, style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
@@ -193,15 +201,15 @@ fun HelpSupportScreen(
             }
         }
 
-        if (tickets.isNotEmpty()) {
+        if (supportData.tickets.isNotEmpty()) {
             item {
                 Text("My Support Tickets", style = MaterialTheme.typography.titleMedium)
             }
-            items(tickets, key = { it.ticketId }) { ticket ->
+            items(supportData.tickets, key = { it.id }) { ticket ->
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("${ticket.ticketNumber} · ${ticket.subject}", style = MaterialTheme.typography.titleSmall)
-                        Text("Category: ${ticket.category.displayName} · Status: ${ticket.status}", style = MaterialTheme.typography.bodySmall)
+                        Text("Category: ${ticket.categoryName} · Status: ${ticket.status}", style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }

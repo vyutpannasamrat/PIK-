@@ -13,6 +13,7 @@ import com.pik.data.profile.DefaultProfileRepository
 import com.pik.core.notifications.FcmTokenRepository
 import com.pik.data.settings.DefaultSettingsAndAnalyticsRepository
 import com.pik.data.social.DefaultSocialRepository
+import com.pik.data.support.DefaultSupportRepository
 import com.pik.data.system.DefaultSystemHealthRepository
 import com.pik.data.system.SystemHealthRepository
 import com.pik.domain.auth.AuthRepository
@@ -26,6 +27,7 @@ import com.pik.domain.profile.ProfileRepository
 import com.pik.domain.safety.SafetyRepository
 import com.pik.domain.settings.SettingsAndAnalyticsRepository
 import com.pik.domain.social.SocialRepository
+import com.pik.domain.support.SupportRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -85,6 +87,10 @@ abstract class DataModule {
     @Binds
     @Singleton
     abstract fun bindFcmTokenRepository(impl: DefaultFcmTokenRepository): FcmTokenRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindSupportRepository(impl: DefaultSupportRepository): SupportRepository
 
     @Binds
     @Singleton

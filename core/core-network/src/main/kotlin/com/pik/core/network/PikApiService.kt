@@ -146,6 +146,11 @@ data class SupportTicketDto(
 )
 
 @Serializable
+data class SupportTicketsPayloadDto(
+    val tickets: List<SupportTicketDto> = emptyList(),
+)
+
+@Serializable
 data class ProfilePhotoDto(
     val id: String,
     val objectKey: String,
@@ -937,6 +942,9 @@ interface PikApiService {
 
     @GET("/api/v1/support/categories")
     suspend fun getSupportCategories(): ApiEnvelopeDto<SupportCategoriesPayloadDto>
+
+    @GET("/api/v1/support/tickets")
+    suspend fun getSupportTickets(): ApiEnvelopeDto<SupportTicketsPayloadDto>
 
     @POST("/api/v1/support/tickets")
     suspend fun createSupportTicket(
