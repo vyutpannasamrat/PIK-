@@ -31,6 +31,7 @@ export function createMediaService(
   { signingSecret = "pik-media-signing-secret", env = process.env, onPersist } = {},
 ) {
   const malwareScannerConfigured = Boolean(env.PIK_MALWARE_SCANNER_URL && env.PIK_MALWARE_SCANNER_KEY);
+  const csamScannerConfigured = Boolean(env.PIK_CSAM_SCANNER_URL && env.PIK_CSAM_SCANNER_KEY);
   const objectStorageConfigured = Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY);
 
   function persist() {
@@ -83,6 +84,7 @@ export function createMediaService(
         metadataStripped: false,
         thumbnailKey: null,
         malwareScanStatus: malwareScannerConfigured ? "PENDING_SCAN" : "NOT_CONFIGURED",
+        csamScanStatus: csamScannerConfigured ? "PENDING_SCAN" : "NOT_CONFIGURED",
         objectStorageConfigured,
         createdAtMs: nowMs,
       };
@@ -119,6 +121,9 @@ export function createMediaService(
       if (!obj || obj.status === "DELETED") {
         return errorResponse(404, "MEDIA_NOT_FOUND", "Media not found.", correlationId);
       }
+      if (obj.csamScanStatus === "FLAGGED_CSAM" || obj.malwareScanStatus === "INFECTED") {
+        return errorResponse(451, "MEDIA_SAFETY_QUARANTINED", "Media blocked by safety scan.", correlationId);
+      }
       const isAuthorized =
         obj.visibility === "PUBLIC" ||
         obj.ownerUserId === user.userId ||
@@ -136,6 +141,7 @@ export function createMediaService(
           expiresAtMs,
           isPermanentPublicUrl: false,
           malwareScanStatus: obj.malwareScanStatus,
+          csamScanStatus: obj.csamScanStatus,
         },
         correlationId,
       );
