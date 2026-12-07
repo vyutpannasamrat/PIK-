@@ -25,6 +25,7 @@ object EncryptedDatabaseFactory {
                 .addMigrations(
                     PikDatabaseMigrations.MIGRATION_1_2,
                     PikDatabaseMigrations.MIGRATION_2_3,
+                    PikDatabaseMigrations.MIGRATION_3_4,
                 )
                 // Room 2.6.1: omitting fallbackToDestructiveMigration() preserves user data non-destructively.
                 .build()

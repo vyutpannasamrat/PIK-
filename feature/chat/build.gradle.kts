@@ -7,6 +7,7 @@ android {
 }
 
 dependencies {
+    implementation(projects.core.database)
     implementation(projects.core.security)
     implementation(libs.androidx.work.runtime.ktx)
 }

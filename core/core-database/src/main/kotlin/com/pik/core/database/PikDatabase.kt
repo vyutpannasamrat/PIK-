@@ -40,6 +40,27 @@ data class UserSessionEntity(
     val updatedAtEpochMs: Long,
 )
 
+@Entity(tableName = "e2ee_sessions")
+data class E2eeSessionEntity(
+    @PrimaryKey val conversationId: String,
+    val rootKeyWrappedB64: String,
+    val sendChainKeyWrappedB64: String,
+    val recvChainKeyWrappedB64: String,
+    val sendCounter: Long,
+    val recvCounter: Long,
+    val updatedAtEpochMs: Long,
+)
+
+@Entity(tableName = "e2ee_prekeys")
+data class E2eePreKeyEntity(
+    @PrimaryKey val keyId: String,
+    val keyType: String,
+    val publicKeyB64: String,
+    val privateKeyWrappedB64: String,
+    val isUsed: Boolean,
+    val createdAtEpochMs: Long,
+)
+
 @Dao
 interface LocalDraftDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -82,17 +103,41 @@ interface UserSessionDao {
     suspend fun clearAll()
 }
 
+@Dao
+interface E2eeKeyDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSession(session: E2eeSessionEntity)
+
+    @Query("SELECT * FROM e2ee_sessions WHERE conversationId = :conversationId LIMIT 1")
+    suspend fun getSession(conversationId: String): E2eeSessionEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertPreKey(preKey: E2eePreKeyEntity)
+
+    @Query("SELECT * FROM e2ee_prekeys WHERE isUsed = 0 ORDER BY createdAtEpochMs ASC LIMIT 1")
+    suspend fun getUnusedPreKey(): E2eePreKeyEntity?
+
+    @Query("UPDATE e2ee_prekeys SET isUsed = 1 WHERE keyId = :keyId")
+    suspend fun markPreKeyUsed(keyId: String)
+
+    @Query("DELETE FROM e2ee_sessions")
+    suspend fun clearAllSessions()
+}
+
 @Database(
     entities = [
         LocalDraftEntity::class,
         AttachmentRecordEntity::class,
         UserSessionEntity::class,
+        E2eeSessionEntity::class,
+        E2eePreKeyEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class PikDatabase : RoomDatabase() {
     abstract fun localDraftDao(): LocalDraftDao
     abstract fun attachmentRecordDao(): AttachmentRecordDao
     abstract fun userSessionDao(): UserSessionDao
+    abstract fun e2eeKeyDao(): E2eeKeyDao
 }

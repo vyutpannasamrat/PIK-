@@ -2,6 +2,7 @@ package com.pik.feature.chat
 
 import android.content.Context
 import android.net.Uri
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.Data
@@ -11,6 +12,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkerParameters
 import com.pik.core.security.AttachmentAesGcmCipher
 import com.pik.core.security.KeystoreCryptoManager
+import java.util.concurrent.TimeUnit
 
 interface AttachmentSignedUrlUploader {
     suspend fun uploadEncryptedBytes(
@@ -60,11 +62,14 @@ class AttachmentUploadWorker(
             onSuccess = { remoteObjectKey ->
                 Result.success(Data.Builder().putString(KEY_REMOTE_OBJECT_KEY, remoteObjectKey).build())
             },
-            onFailure = { Result.retry() },
+            onFailure = {
+                if (runAttemptCount >= MAX_RETRY_ATTEMPTS) Result.failure() else Result.retry()
+            },
         )
     }
 
     companion object {
+        const val MAX_RETRY_ATTEMPTS = 5
         const val KEY_URI = "uri"
         const val KEY_ATTACHMENT_ID = "attachment_id"
         const val KEY_CONVERSATION_ID = "conversation_id"
@@ -82,6 +87,7 @@ class AttachmentUploadWorker(
             return OneTimeWorkRequestBuilder<AttachmentUploadWorker>()
                 .setInputData(data)
                 .setConstraints(constraints)
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15_000L, TimeUnit.MILLISECONDS)
                 .build()
         }
     }

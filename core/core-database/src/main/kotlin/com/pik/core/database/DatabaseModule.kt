@@ -28,4 +28,7 @@ object DatabaseModule {
 
     @Provides
     fun provideUserSessionDao(db: PikDatabase): UserSessionDao = db.userSessionDao()
+
+    @Provides
+    fun provideE2eeKeyDao(db: PikDatabase): E2eeKeyDao = db.e2eeKeyDao()
 }

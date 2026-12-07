@@ -13,6 +13,7 @@ export function createChatStore(initial = {}) {
     seqByConv: toMap(initial.seqByConv),
     firstContactsBySender: toMap(initial.firstContactsBySender),
     conversationsById: toMap(initial.conversationsById),
+    preKeyBundlesByUserId: toMap(initial.preKeyBundlesByUserId),
   };
 }
 
@@ -27,6 +28,7 @@ export function createChatRelay(
 ) {
   if (!store.firstContactsBySender) store.firstContactsBySender = new Map();
   if (!store.conversationsById) store.conversationsById = new Map();
+  if (!store.preKeyBundlesByUserId) store.preKeyBundlesByUserId = new Map();
 
   function persist() {
     onPersist?.(store);
@@ -225,6 +227,52 @@ export function createChatRelay(
     msg.reactions = { ...(msg.reactions ?? {}), [user.userId]: reaction };
     persist();
     return okResponse(200, msg, correlationId);
+  };
+
+  handleSendMessage.handleUploadPreKeyBundle = (req, { correlationId, user }) => {
+    const { identityKeyPublicB64, signedPreKeyPublicB64, signedPreKeySignatureB64, oneTimePreKeys = [] } = req.body ?? {};
+    if (!identityKeyPublicB64 || !signedPreKeyPublicB64 || !signedPreKeySignatureB64) {
+      return errorResponse(400, "VALIDATION_ERROR", "identityKeyPublicB64, signedPreKeyPublicB64, and signedPreKeySignatureB64 required.", correlationId);
+    }
+    const existing = store.preKeyBundlesByUserId.get(user.userId);
+    const mergedOpks = [
+      ...(existing?.oneTimePreKeys ?? []),
+      ...(Array.isArray(oneTimePreKeys) ? oneTimePreKeys.map((k) => String(k)) : []),
+    ];
+    store.preKeyBundlesByUserId.set(user.userId, {
+      userId: user.userId,
+      identityKeyPublicB64: String(identityKeyPublicB64),
+      signedPreKeyPublicB64: String(signedPreKeyPublicB64),
+      signedPreKeySignatureB64: String(signedPreKeySignatureB64),
+      oneTimePreKeys: mergedOpks,
+      updatedAt: new Date(req.nowMs ?? Date.now()).toISOString(),
+    });
+    persist();
+    return okResponse(201, { uploaded: true, availableOneTimePreKeys: mergedOpks.length }, correlationId);
+  };
+
+  handleSendMessage.handleFetchPreKeyBundle = (req, { correlationId }) => {
+    const targetUserId = req.query?.userId;
+    if (!targetUserId) {
+      return errorResponse(400, "VALIDATION_ERROR", "userId query parameter is required.", correlationId);
+    }
+    const bundle = store.preKeyBundlesByUserId.get(targetUserId);
+    if (!bundle) {
+      return errorResponse(404, "PREKEY_BUNDLE_NOT_FOUND", "No prekey bundle registered for user.", correlationId);
+    }
+    const oneTimePreKey = bundle.oneTimePreKeys.length > 0 ? bundle.oneTimePreKeys.shift() : null;
+    persist();
+    return okResponse(
+      200,
+      {
+        userId: bundle.userId,
+        identityKeyPublicB64: bundle.identityKeyPublicB64,
+        signedPreKeyPublicB64: bundle.signedPreKeyPublicB64,
+        signedPreKeySignatureB64: bundle.signedPreKeySignatureB64,
+        oneTimePreKey,
+      },
+      correlationId,
+    );
   };
 
   return handleSendMessage;

@@ -43,4 +43,34 @@ object PikDatabaseMigrations {
             )
         }
     }
+
+    val MIGRATION_3_4 = object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS e2ee_sessions (
+                    conversationId TEXT NOT NULL PRIMARY KEY,
+                    rootKeyWrappedB64 TEXT NOT NULL,
+                    sendChainKeyWrappedB64 TEXT NOT NULL,
+                    recvChainKeyWrappedB64 TEXT NOT NULL,
+                    sendCounter INTEGER NOT NULL,
+                    recvCounter INTEGER NOT NULL,
+                    updatedAtEpochMs INTEGER NOT NULL
+                )
+                """.trimIndent(),
+            )
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS e2ee_prekeys (
+                    keyId TEXT NOT NULL PRIMARY KEY,
+                    keyType TEXT NOT NULL,
+                    publicKeyB64 TEXT NOT NULL,
+                    privateKeyWrappedB64 TEXT NOT NULL,
+                    isUsed INTEGER NOT NULL,
+                    createdAtEpochMs INTEGER NOT NULL
+                )
+                """.trimIndent(),
+            )
+        }
+    }
 }
