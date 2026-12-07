@@ -4,6 +4,10 @@ plugins {
     id("pik.android.hilt")
 }
 
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     namespace = "com.pik.app"
 
