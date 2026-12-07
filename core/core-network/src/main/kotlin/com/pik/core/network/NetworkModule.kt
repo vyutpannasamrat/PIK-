@@ -37,12 +37,16 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideAuthTokenProvider(impl: InMemoryAuthTokenProvider): AuthTokenProvider = impl
+    fun provideMutableAuthTokenProvider(impl: PersistentAuthTokenProvider): MutableAuthTokenProvider = impl
+
+    @Provides
+    @Singleton
+    fun provideAuthTokenProvider(impl: MutableAuthTokenProvider): AuthTokenProvider = impl
 
     @Provides
     @Singleton
     fun provideOkHttpClient(tokenProvider: AuthTokenProvider): OkHttpClient = buildOkHttpClient(
-        isDebug = false,
+        isDebug = BuildConfig.DEBUG,
         pinConfigs = emptyList(),
         tokenProvider = tokenProvider,
         logger = { /* No-op in release builds (SEC-09) */ },
@@ -51,7 +55,7 @@ object NetworkModule {
     @Provides
     @Singleton
     fun provideRetrofit(okHttpClient: OkHttpClient, json: Json): Retrofit = Retrofit.Builder()
-        .baseUrl("https://api.pik.internal/")
+        .baseUrl(BuildConfig.API_BASE_URL)
         .client(okHttpClient)
         .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
         .build()

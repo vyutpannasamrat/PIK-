@@ -13,6 +13,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,17 +21,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pik.core.designsystem.PikPrimaryButton
+import com.pik.core.designsystem.PikStateContainer
 import com.pik.core.designsystem.PikSurfaceCard
 import com.pik.core.designsystem.PikTextField
 
 @Composable
-fun ConsentCentreScreen(modifier: Modifier = Modifier) {
+fun ConsentCentreScreen(
+    viewModel: SafetyViewModel = hiltViewModel(),
+    modifier: Modifier = Modifier,
+) {
     val stateHolder = remember { SafetyConsentStateHolder() }
     val consents by stateHolder.consents.collectAsStateWithLifecycle()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var blockInput by remember { mutableStateOf("") }
-    var blockedList by remember { mutableStateOf(emptyList<String>()) }
+
+    LaunchedEffect(Unit) {
+        viewModel.refreshBlocks()
+    }
 
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -52,27 +62,35 @@ fun ConsentCentreScreen(modifier: Modifier = Modifier) {
             }
         }
 
-        PikSurfaceCard {
-            Text("Blocked Users & Essential Safety Controls", style = MaterialTheme.typography.titleMedium)
-            PikTextField(value = blockInput, onValueChange = { blockInput = it }, label = "User ID to block")
-            PikPrimaryButton(
-                text = "Block User",
-                onClick = {
-                    if (blockInput.isNotBlank() && blockInput !in blockedList) {
-                        blockedList = blockedList + blockInput.trim()
-                        blockInput = ""
+        PikStateContainer(
+            state = uiState,
+            onRetry = { viewModel.refreshBlocks() },
+        ) { data ->
+            PikSurfaceCard {
+                Text("Blocked Users & Essential Safety Controls", style = MaterialTheme.typography.titleMedium)
+                data.statusMessage?.let { msg ->
+                    Text(msg, style = MaterialTheme.typography.labelMedium)
+                }
+                PikTextField(value = blockInput, onValueChange = { blockInput = it }, label = "User ID to block")
+                PikPrimaryButton(
+                    text = "Block User",
+                    onClick = {
+                        if (blockInput.isNotBlank()) {
+                            viewModel.blockUser(blockInput.trim())
+                            blockInput = ""
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                )
+                data.blockedUserIds.forEach { id ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(id)
+                        TextButton(onClick = { viewModel.unblockUser(id) }) { Text("Unblock") }
                     }
-                },
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            )
-            blockedList.forEach { id ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(id)
-                    TextButton(onClick = { blockedList = blockedList - id }) { Text("Unblock") }
                 }
             }
         }

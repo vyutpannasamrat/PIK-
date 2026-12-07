@@ -6,6 +6,17 @@ plugins {
 
 android {
     namespace = "com.pik.core.network"
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    defaultConfig {
+        val apiBaseUrl = (project.findProperty("PIK_API_BASE_URL") as String?)
+            ?.takeIf { it.isNotBlank() }
+            ?: "https://api.pik.internal/"
+        buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+    }
 }
 
 dependencies {

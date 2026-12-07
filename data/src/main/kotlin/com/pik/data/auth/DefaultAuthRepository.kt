@@ -4,7 +4,7 @@ import com.pik.core.database.UserSessionDao
 import com.pik.core.database.UserSessionEntity
 import com.pik.core.network.AuthSessionDto
 import com.pik.core.network.ConsentRequestDto
-import com.pik.core.network.InMemoryAuthTokenProvider
+import com.pik.core.network.MutableAuthTokenProvider
 import com.pik.core.network.LoginRequestDto
 import com.pik.core.network.OnboardingSubmitRequestDto
 import com.pik.core.network.PikApiService
@@ -29,7 +29,7 @@ import javax.inject.Singleton
 @Singleton
 class DefaultAuthRepository @Inject constructor(
     private val apiService: PikApiService,
-    private val tokenProvider: InMemoryAuthTokenProvider,
+    private val tokenProvider: MutableAuthTokenProvider,
     private val userSessionDao: UserSessionDao,
 ) : AuthRepository {
 
@@ -53,7 +53,7 @@ class DefaultAuthRepository @Inject constructor(
 
     override suspend fun revokeSession(sessionId: String): Result<Unit> = runCatching {
         apiService.logout()
-        tokenProvider.setToken(null)
+        tokenProvider.clearSessionTokens()
         userSessionDao.clearAll()
     }
 
@@ -90,7 +90,7 @@ class DefaultAuthRepository @Inject constructor(
 
     override suspend fun logout(): Result<Unit> = runCatching {
         runCatching { apiService.logout() }
-        tokenProvider.setToken(null)
+        tokenProvider.clearSessionTokens()
         userSessionDao.clearAll()
     }
 
@@ -100,7 +100,7 @@ class DefaultAuthRepository @Inject constructor(
 
     override suspend fun initiateAccountDeletion(): Result<AccountStatus> = runCatching {
         val dto = apiService.deleteAccount().data
-        tokenProvider.setToken(null)
+        tokenProvider.clearSessionTokens()
         userSessionDao.clearAll()
         parseAccountStatus(dto.accountStatus)
     }
@@ -159,7 +159,11 @@ class DefaultAuthRepository @Inject constructor(
     }
 
     private suspend fun persistSession(dto: AuthSessionDto, displayName: String): AuthSession {
-        tokenProvider.setToken(dto.accessToken)
+        tokenProvider.persistSessionTokens(
+            accessToken = dto.accessToken,
+            refreshToken = dto.refreshToken,
+            tokenFamilyId = dto.sessionId,
+        )
         userSessionDao.upsert(
             UserSessionEntity(
                 userId = dto.userId,
