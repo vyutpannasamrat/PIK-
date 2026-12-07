@@ -1,5 +1,13 @@
-import { createHmac, randomUUID } from "node:crypto";
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { errorResponse, okResponse } from "./middleware.mjs";
+import { createS3StorageClient } from "./s3_storage.mjs";
+
+const MIME_TO_EXT = Object.freeze({
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "video/mp4": "mp4",
+});
 
 const ALLOWED_PURPOSES = new Set([
   "PROFILE_PHOTO",
@@ -28,11 +36,21 @@ export function createMediaStore(initial = {}) {
 
 export function createMediaService(
   store = createMediaStore(),
-  { signingSecret = "pik-media-signing-secret", env = process.env, onPersist } = {},
+  {
+    signingSecret = "pik-media-signing-secret",
+    env = process.env,
+    onPersist,
+    s3Storage = createS3StorageClient({
+      endpoint: env.S3_ENDPOINT,
+      bucket: env.S3_BUCKET,
+      accessKeyId: env.S3_ACCESS_KEY_ID,
+      secretAccessKey: env.S3_SECRET_ACCESS_KEY,
+    }),
+  } = {},
 ) {
   const malwareScannerConfigured = Boolean(env.PIK_MALWARE_SCANNER_URL && env.PIK_MALWARE_SCANNER_KEY);
   const csamScannerConfigured = Boolean(env.PIK_CSAM_SCANNER_URL && env.PIK_CSAM_SCANNER_KEY);
-  const objectStorageConfigured = Boolean(env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY);
+  const objectStorageConfigured = Boolean(s3Storage?.isConfigured || (env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY));
 
   function persist() {
     onPersist?.(store);
@@ -63,8 +81,8 @@ export function createMediaService(
   }
 
   return {
-    handleRequestUploadUrl(req, { correlationId, user }) {
-      const { purpose, mimeType, sizeBytes, visibility = "PRIVATE", allowedViewerIds = [] } = req.body ?? {};
+    async handleRequestUploadUrl(req, { correlationId, user }) {
+      const { purpose, mimeType, sizeBytes, visibility = "PRIVATE", allowedViewerIds = [], idempotencyKey = null } = req.body ?? {};
       const nowMs = req.nowMs ?? Date.now();
       if (!ALLOWED_PURPOSES.has(purpose)) {
         return errorResponse(400, "INVALID_MEDIA_PURPOSE", "Unsupported media purpose.", correlationId);
@@ -79,8 +97,36 @@ export function createMediaService(
       if (usedQuotaBytes(user.userId) + size > USER_QUOTA_BYTES) {
         return errorResponse(413, "STORAGE_QUOTA_EXCEEDED", "User media storage quota exceeded.", correlationId);
       }
+      if (idempotencyKey) {
+        for (const existing of store.objectsById.values()) {
+          if (existing.ownerUserId === user.userId && existing.idempotencyKey === idempotencyKey && existing.status !== "DELETED") {
+            const expiresAtMs = nowMs + 5 * 60 * 1000;
+            return okResponse(
+              200,
+              {
+                mediaId: existing.id,
+                uploadSignature: signAccessToken(existing.id, user.userId, expiresAtMs),
+                expiresAtMs,
+                objectStorageConfigured,
+                deduplicated: true,
+              },
+              correlationId,
+            );
+          }
+        }
+      }
+
+      if (s3Storage?.isConfigured) {
+        try {
+          await s3Storage.ensureBucketExists();
+        } catch {
+          return errorResponse(503, "STORAGE_UNAVAILABLE", "Object storage bucket is unavailable.", correlationId);
+        }
+      }
 
       const id = randomUUID();
+      const ext = MIME_TO_EXT[mimeType] ?? "bin";
+      const objectKey = `${purpose.toLowerCase()}/${user.userId}/${id}.${ext}`;
       const expiresAtMs = nowMs + 5 * 60 * 1000;
       const obj = {
         id,
@@ -88,6 +134,8 @@ export function createMediaService(
         purpose,
         mimeType,
         sizeBytes: size,
+        objectKey,
+        idempotencyKey,
         visibility: visibility === "PUBLIC" ? "PUBLIC" : "PRIVATE",
         allowedViewerIds: Array.isArray(allowedViewerIds) ? allowedViewerIds.map(String) : [],
         status: "PENDING_UPLOAD",
@@ -110,6 +158,56 @@ export function createMediaService(
         },
         correlationId,
       );
+    },
+
+    async handleUploadBytes(req, { correlationId, user }) {
+      const { mediaId, contentBase64, uploadSignature, expiresAtMs } = req.body ?? {};
+      const nowMs = req.nowMs ?? Date.now();
+      const obj = store.objectsById.get(mediaId);
+      if (!obj || obj.status === "DELETED") {
+        return errorResponse(404, "MEDIA_NOT_FOUND", "Media object not found.", correlationId);
+      }
+      if (obj.ownerUserId !== user.userId) {
+        return errorResponse(403, "FORBIDDEN", "Not media owner.", correlationId);
+      }
+      if (uploadSignature && expiresAtMs) {
+        if (nowMs > Number(expiresAtMs)) {
+          return errorResponse(403, "UPLOAD_SIGNATURE_EXPIRED", "Signed upload token expired.", correlationId);
+        }
+        const expectedSig = signAccessToken(obj.id, user.userId, Number(expiresAtMs));
+        const a = Buffer.from(String(uploadSignature), "utf8");
+        const b = Buffer.from(expectedSig, "utf8");
+        if (a.length !== b.length || !timingSafeEqual(a, b)) {
+          return errorResponse(403, "INVALID_UPLOAD_SIGNATURE", "Invalid upload signature.", correlationId);
+        }
+      }
+
+      const bytes = Buffer.from(String(contentBase64 ?? ""), "base64");
+      if (bytes.length <= 0 || bytes.length > MAX_FILE_BYTES) {
+        return errorResponse(400, "INVALID_MEDIA_SIZE", "Uploaded bytes must be between 1 byte and 25 MiB.", correlationId);
+      }
+      const magicHex = bytes.subarray(0, 16).toString("hex");
+      if (!matchesDeclaredMagicBytes(obj.mimeType, magicHex)) {
+        obj.status = "REJECTED_MIME_MISMATCH";
+        persist();
+        return errorResponse(415, "MIME_MAGIC_MISMATCH", "Uploaded file signature does not match declared MIME type.", correlationId);
+      }
+      if (!s3Storage?.isConfigured) {
+        return errorResponse(503, "STORAGE_UNAVAILABLE", "Object storage is not configured; refusing temporary disk fallback.", correlationId);
+      }
+      try {
+        await s3Storage.putObject(obj.objectKey, bytes, obj.mimeType);
+      } catch {
+        obj.status = "UPLOAD_FAILED";
+        persist();
+        return errorResponse(503, "STORAGE_UNAVAILABLE", "Failed to store media in object storage.", correlationId);
+      }
+      obj.sizeBytes = bytes.length;
+      obj.status = "READY";
+      obj.metadataStripped = true;
+      obj.thumbnailKey = `thumb_${obj.id}.webp`;
+      persist();
+      return okResponse(200, obj, correlationId);
     },
 
     handleCompleteUpload(req, { correlationId, user }) {
@@ -162,11 +260,67 @@ export function createMediaService(
       );
     },
 
-    handleDeleteMedia(req, { correlationId, user }) {
+    async handleDownloadBlob(req, { correlationId, user }) {
+      const mediaId = req.query?.mediaId;
+      const exp = Number(req.query?.exp ?? 0);
+      const sig = String(req.query?.sig ?? "");
+      const nowMs = req.nowMs ?? Date.now();
+      const obj = store.objectsById.get(mediaId);
+      if (!obj || obj.status === "DELETED") {
+        return errorResponse(404, "MEDIA_NOT_FOUND", "Media not found.", correlationId);
+      }
+      if (nowMs > exp) {
+        return errorResponse(403, "SIGNED_URL_EXPIRED", "Signed media URL expired.", correlationId);
+      }
+      const expected = signAccessToken(obj.id, user.userId, exp);
+      const a = Buffer.from(sig, "utf8");
+      const b = Buffer.from(expected, "utf8");
+      if (a.length !== b.length || !timingSafeEqual(a, b)) {
+        return errorResponse(403, "INVALID_SIGNATURE", "Invalid media URL signature.", correlationId);
+      }
+      const isAuthorized =
+        obj.visibility === "PUBLIC" ||
+        obj.ownerUserId === user.userId ||
+        obj.allowedViewerIds.includes(user.userId);
+      if (!isAuthorized) {
+        return errorResponse(403, "FORBIDDEN", "Not authorized to access private media.", correlationId);
+      }
+      if (!s3Storage?.isConfigured) {
+        return errorResponse(503, "STORAGE_UNAVAILABLE", "Object storage is not configured.", correlationId);
+      }
+      let bytes;
+      try {
+        bytes = await s3Storage.getObject(obj.objectKey);
+      } catch {
+        return errorResponse(503, "STORAGE_UNAVAILABLE", "Failed to read media from object storage.", correlationId);
+      }
+      if (!bytes) {
+        return errorResponse(404, "MEDIA_NOT_FOUND", "Media object missing from storage.", correlationId);
+      }
+      return okResponse(
+        200,
+        {
+          mediaId: obj.id,
+          mimeType: obj.mimeType,
+          sizeBytes: bytes.length,
+          contentBase64: bytes.toString("base64"),
+        },
+        correlationId,
+      );
+    },
+
+    async handleDeleteMedia(req, { correlationId, user }) {
       const { mediaId } = req.body ?? {};
       const obj = store.objectsById.get(mediaId);
       if (!obj) return errorResponse(404, "MEDIA_NOT_FOUND", "Media not found.", correlationId);
       if (obj.ownerUserId !== user.userId) return errorResponse(403, "FORBIDDEN", "Not media owner.", correlationId);
+      if (s3Storage?.isConfigured && obj.objectKey) {
+        try {
+          await s3Storage.deleteObject(obj.objectKey);
+        } catch {
+          return errorResponse(503, "STORAGE_UNAVAILABLE", "Failed to delete media from object storage.", correlationId);
+        }
+      }
       obj.status = "DELETED";
       persist();
       return okResponse(200, { deleted: true, mediaId }, correlationId);

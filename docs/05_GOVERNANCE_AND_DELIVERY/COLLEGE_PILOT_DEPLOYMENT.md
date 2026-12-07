@@ -17,6 +17,13 @@
 | `SMS_OTP_PROVIDER` | empty (`""`) | Required (e.g. `twilio`, `msg91`) | Paid SMS OTP vendor identifier |
 | `SMS_OTP_API_KEY` | empty (`""`) | Required | Paid SMS OTP vendor API key |
 | `KYC_PROVIDER_API_KEY` | empty (`""`) | Required | Paid KYC / 18+ age verification vendor API key |
+| `S3_ENDPOINT` | `http://minio:9000` (Docker) or `http://127.0.0.1:9000` (host) | Cloud S3/R2 endpoint | S3-compatible object storage endpoint |
+| `S3_BUCKET` | `pik-media` | Production bucket | Private media bucket name |
+| `S3_ACCESS_KEY_ID` | MinIO root/access key (in `.env`) | Cloud S3 access key | S3 SigV4 access key (backend-only) |
+| `S3_SECRET_ACCESS_KEY` | MinIO secret key (in `.env`) | Cloud S3 secret key | S3 SigV4 secret key (backend-only) |
+| `TURN_SERVER_URL` | empty (`""`) | Required (`turns:...`) | WebRTC TURN relay server URL |
+| `TURN_USERNAME` | empty (`""`) | Required | Ephemeral TURN username |
+| `TURN_CREDENTIAL` | empty (`""`) | Required | Ephemeral TURN credential |
 
 ---
 
@@ -76,13 +83,29 @@ Production startup (`PIK_ENV=production` or `NODE_ENV=production`) **fails close
 
 ---
 
-## 7. Status Matrix
+## 7. Media Storage (MinIO) & Calls/TURN Architecture
+
+### MinIO Object Storage (Active for College Pilot)
+- **Docker Compose**: [docker-compose.yml](file:///C:/Users/vyutp/Downloads/pik/docker-compose.yml) defines `minio` (bound to `127.0.0.1:9000` / `127.0.0.1:9001`, persistent volume `pik_minio_data`), `minio-init` (initializes private `pik-media` bucket with `mc anonymous set none`), and `pik-api` (`S3_ENDPOINT=http://minio:9000`).
+- **Backend S3 SigV4 Adapter**: [s3_storage.mjs](file:///C:/Users/vyutp/Downloads/pik/backend/api/src/s3_storage.mjs) + [media.mjs](file:///C:/Users/vyutp/Downloads/pik/backend/api/src/media.mjs) enforce private bucket access, owner/viewer authorization, 25 MiB max file size, binary magic-byte verification (JPEG/PNG/WebP/MP4), path-traversal rejection, HMAC-signed expiring URLs, and fail-closed `503 STORAGE_UNAVAILABLE` without falling back to temporary local disk.
+- **Zero credentials in Android**: S3 credentials live strictly in backend `.env`; Android uploads/downloads only via authenticated `/api/v1/media/*` endpoints.
+
+### Calls & WebRTC TURN (Deferred)
+- **Deferred in College Pilot**: `TURN_SERVER_URL`, `TURN_USERNAME`, and `TURN_CREDENTIAL` remain empty (`turnStatus: "DEFERRED"`).
+- **No Fake Call State**: [CallsViewModel.kt](file:///C:/Users/vyutp/Downloads/pik/feature/calls/src/main/kotlin/com/pik/feature/calls/CallsViewModel.kt) + [CallsScreen.kt](file:///C:/Users/vyutp/Downloads/pik/feature/calls/src/main/kotlin/com/pik/feature/calls/CallsScreen.kt) disable calling controls when `TurnConfigProvider.isTurnConfigured()` is `false` and never transition to `RINGING`/`CONNECTING`/`CONNECTED`.
+- **Future Compatibility**: `TurnConfigProvider` in [WebRtcCallSignalling.kt](file:///C:/Users/vyutp/Downloads/pik/feature/calls/src/main/kotlin/com/pik/feature/calls/WebRtcCallSignalling.kt) supports injecting coturn/managed TURN servers (UDP/TCP/TLS + short-lived rotating credentials).
+
+---
+
+## 8. Status Matrix
 
 | Capability | Status |
 |---|---|
 | `college_pilot` explicit config + production fail-closed guard | **Implemented & Tested** (`backend/api/test/college_pilot.test.mjs`) |
 | Email + password auth, JWT rotation, 18+ DOB gate, consents, moderation, E2EE | **Implemented & Tested** |
 | Provider-independent `createSmsOtpProvider` & `createKycProvider` abstractions | **Implemented & Tested** |
+| Local MinIO S3-compatible media storage (`pik-media`, SigV4, magic-byte & auth checks) | **Implemented & Tested** (mocked S3 HTTP in `minio_media_turn.test.mjs`; live Docker MinIO ready via `docker-compose.yml`) |
 | Live paid SMS OTP delivery | **Deferred** (Zero-cost pilot) / **Blocked** on vendor credentials for Production |
 | Live paid KYC / government ID 18+ verification | **Deferred** (Zero-cost pilot) / **Blocked** on vendor credentials for Production |
+| TURN relay & live audio/video WebRTC calling | **Deferred** (Zero-cost pilot) / **Blocked** on coturn/TURN provisioning for Production |
 | Production launch readiness | **Not Production-Ready** while `college_pilot` or deferred credentials apply |

@@ -52,13 +52,13 @@ fun CallsScreen(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
-                        enabled = calleeId.isNotBlank(),
+                        enabled = data.callsAvailable && calleeId.isNotBlank(),
                         onClick = { viewModel.startCall(calleeId.trim(), videoEnabled = false) },
                     ) {
                         Text("Audio Call")
                     }
                     OutlinedButton(
-                        enabled = calleeId.isNotBlank(),
+                        enabled = data.callsAvailable && calleeId.isNotBlank(),
                         onClick = { viewModel.startCall(calleeId.trim(), videoEnabled = true) },
                     ) {
                         Text("Video Call")

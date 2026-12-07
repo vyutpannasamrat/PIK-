@@ -1,8 +1,8 @@
 package com.pik.feature.calls
 
 /**
- * WebRTC call signalling contract (F-10).
- * Production STUN/TURN/SFU credentials are BLOCKED until infrastructure keys are provisioned (AGENTS.md).
+ * WebRTC call signalling & TURN configuration contracts (F-10).
+ * Real audio/video calling is deferred during college_pilot; no hardcoded TURN secrets in Android.
  */
 data class IceServerConfig(
     val urls: List<String>,
@@ -11,6 +11,16 @@ data class IceServerConfig(
 )
 
 enum class CallState { IDLE, RINGING, CONNECTING, CONNECTED, RECONNECTING, ENDED }
+
+interface TurnConfigProvider {
+    suspend fun getIceServers(): List<IceServerConfig>
+    fun isTurnConfigured(): Boolean
+}
+
+class DefaultDeferredTurnConfigProvider : TurnConfigProvider {
+    override suspend fun getIceServers(): List<IceServerConfig> = emptyList()
+    override fun isTurnConfigured(): Boolean = false
+}
 
 interface CallSignallingClient {
     suspend fun initiateCall(calleeUserId: String, videoEnabled: Boolean): Result<String>

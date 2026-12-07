@@ -28,6 +28,19 @@ export function resolveEnvironmentConfig(env = process.env) {
     .split(",")
     .map((d) => d.trim().toLowerCase())
     .filter(Boolean);
+  const s3Endpoint = String(env.S3_ENDPOINT ?? "").trim() || null;
+  const s3Bucket = String(env.S3_BUCKET ?? "").trim() || null;
+  const s3Configured = Boolean(
+    s3Endpoint &&
+      s3Bucket &&
+      String(env.S3_ACCESS_KEY_ID ?? "").trim() &&
+      String(env.S3_SECRET_ACCESS_KEY ?? "").trim(),
+  );
+  const turnConfigured = Boolean(
+    String(env.TURN_SERVER_URL ?? "").trim() &&
+      String(env.TURN_USERNAME ?? "").trim() &&
+      String(env.TURN_CREDENTIAL ?? "").trim(),
+  );
 
   return {
     appEnv,
@@ -38,8 +51,13 @@ export function resolveEnvironmentConfig(env = process.env) {
     redisConfigured: Boolean(env.REDIS_REST_URL && env.REDIS_REST_TOKEN),
     smsOtpConfigured,
     kycConfigured,
+    s3Configured,
+    s3Endpoint,
+    s3Bucket,
+    turnConfigured,
     smsOtpStatus: smsOtpConfigured ? "CONFIGURED" : isCollegePilot ? "DEFERRED" : "UNCONFIGURED",
     kycStatus: kycConfigured ? "CONFIGURED" : isCollegePilot ? "DEFERRED" : "UNCONFIGURED",
+    turnStatus: turnConfigured ? "CONFIGURED" : isCollegePilot ? "DEFERRED" : "UNCONFIGURED",
     pilotEligibilityProcess,
     pilotAllowlistDomains,
     allowPilotTestOtp: !isProduction && isCollegePilot && env.PIK_ALLOW_PILOT_TEST_OTP === "true",
@@ -62,6 +80,9 @@ export function validateDeploymentConfig(env = process.env) {
     }
     if (!cfg.kycConfigured) {
       throw new Error("PRODUCTION_KYC_NOT_CONFIGURED: KYC_PROVIDER_API_KEY is required in production.");
+    }
+    if (!cfg.turnConfigured) {
+      throw new Error("PRODUCTION_TURN_NOT_CONFIGURED: TURN_SERVER_URL, TURN_USERNAME, and TURN_CREDENTIAL are required in production.");
     }
   }
   if (cfg.isCollegePilot && !cfg.pilotEligibilityProcess) {

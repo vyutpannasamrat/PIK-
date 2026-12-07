@@ -84,6 +84,7 @@ export function createPikHttpServer({
   allowTestBillingWebhook = false,
   smsOtpProvider = undefined,
   kycProvider = undefined,
+  s3Storage = undefined,
 } = {}) {
   const envConfig = validateDeploymentConfig(env);
   const initialSafety = repository.loadSafetySnapshot?.() ?? null;
@@ -120,6 +121,8 @@ export function createPikHttpServer({
   });
   const mediaStore = createMediaStore(repository.loadMediaSnapshot?.() ?? undefined);
   const media = createMediaService(mediaStore, {
+    env,
+    s3Storage,
     onPersist: (store) => repository.saveMediaSnapshot?.(store),
   });
   const realtime = createRealtimeService(createRealtimeStore());
@@ -380,10 +383,32 @@ export function createPikHttpServer({
     ["PUT /api/v1/settings", guardWithActiveSession(features.handleUpdateSettings)],
     ["GET /api/v1/privacy/dsar/export", guardWithActiveSession(features.handleExportDsarData)],
     ["POST /api/v1/media/upload-url", guardWithActiveSession(media.handleRequestUploadUrl)],
+    ["POST /api/v1/media/blob", guardWithActiveSession(media.handleUploadBytes)],
+    ["GET /api/v1/media/blob", guardWithActiveSession(media.handleDownloadBlob)],
     ["POST /api/v1/media/complete", guardWithActiveSession(media.handleCompleteUpload)],
     ["GET /api/v1/media/signed-url", guardWithActiveSession(media.handleGetSignedUrl)],
     ["POST /api/v1/media/delete", guardWithActiveSession(media.handleDeleteMedia)],
     ["POST /api/v1/media/cleanup-orphans", guardWithActiveSession(media.handleCleanupOrphans)],
+    [
+      "GET /api/v1/calls/config",
+      guardWithActiveSession((_req, { correlationId }) =>
+        okResponse(
+          200,
+          {
+            callsAvailable: envConfig.turnConfigured,
+            turnConfigured: envConfig.turnConfigured,
+            turnStatus: envConfig.turnStatus,
+            iceServers: envConfig.turnConfigured
+              ? [{ urls: [env.TURN_SERVER_URL], hasCredentials: true }]
+              : [],
+            notice: envConfig.turnConfigured
+              ? "TURN relay configured."
+              : "Audio and video calling is deferred (TURN relay not configured).",
+          },
+          correlationId,
+        ),
+      ),
+    ],
     ["POST /api/v1/realtime/events", guardWithActiveSession(realtime.handlePublishEvent)],
     ["GET /api/v1/realtime/poll", guardWithActiveSession(realtime.handlePollEvents)],
     ["POST /api/v1/notifications/devices", guardWithActiveSession(platform.handleRegisterDevice)],
@@ -465,6 +490,8 @@ export function createPikHttpServer({
             deploymentMode: envConfig.deploymentMode,
             smsOtpStatus: envConfig.smsOtpStatus,
             kycStatus: envConfig.kycStatus,
+            s3Configured: envConfig.s3Configured,
+            turnStatus: envConfig.turnStatus,
             hydrated: !hydrationError && (repository.isHydrated?.() ?? true),
             ...(hydrationError ? { hydrationError: hydrationError.message } : {}),
             ...dbHealth,

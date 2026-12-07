@@ -123,6 +123,9 @@ test("7, 8 & 9. Production rejects college_pilot, missing mandatory providers, a
         SMS_OTP_PROVIDER: "twilio",
         SMS_OTP_API_KEY: "k",
         KYC_PROVIDER_API_KEY: "k",
+        TURN_SERVER_URL: "turn:turn.example:3478",
+        TURN_USERNAME: "u",
+        TURN_CREDENTIAL: "c",
       }),
     /PRODUCTION_COLLEGE_PILOT_FORBIDDEN/,
   );
@@ -133,6 +136,9 @@ test("7, 8 & 9. Production rejects college_pilot, missing mandatory providers, a
         PIK_ENV: "production",
         PIK_DEPLOYMENT_MODE: "standard",
         KYC_PROVIDER_API_KEY: "k",
+        TURN_SERVER_URL: "turn:turn.example:3478",
+        TURN_USERNAME: "u",
+        TURN_CREDENTIAL: "c",
       }),
     /PRODUCTION_SMS_OTP_NOT_CONFIGURED/,
   );
@@ -144,6 +150,9 @@ test("7, 8 & 9. Production rejects college_pilot, missing mandatory providers, a
         PIK_DEPLOYMENT_MODE: "standard",
         SMS_OTP_PROVIDER: "twilio",
         SMS_OTP_API_KEY: "k",
+        TURN_SERVER_URL: "turn:turn.example:3478",
+        TURN_USERNAME: "u",
+        TURN_CREDENTIAL: "c",
       }),
     /PRODUCTION_KYC_NOT_CONFIGURED/,
   );
@@ -157,6 +166,9 @@ test("7, 8 & 9. Production rejects college_pilot, missing mandatory providers, a
         SMS_OTP_PROVIDER: "twilio",
         SMS_OTP_API_KEY: "k",
         KYC_PROVIDER_API_KEY: "k",
+        TURN_SERVER_URL: "turn:turn.example:3478",
+        TURN_USERNAME: "u",
+        TURN_CREDENTIAL: "c",
       }),
     /PRODUCTION_TEST_AUTH_FORBIDDEN/,
   );
