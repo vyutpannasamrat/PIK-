@@ -15,7 +15,11 @@ android {
         val apiBaseUrl = (project.findProperty("PIK_API_BASE_URL") as String?)
             ?.takeIf { it.isNotBlank() }
             ?: "https://api.pik.internal/"
+        val tlsPinHost = (project.findProperty("PIK_TLS_PIN_HOST") as String?)?.trim().orEmpty()
+        val tlsPinSha256 = (project.findProperty("PIK_TLS_PIN_SHA256") as String?)?.trim().orEmpty()
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+        buildConfigField("String", "TLS_PIN_HOST", "\"$tlsPinHost\"")
+        buildConfigField("String", "TLS_PIN_SHA256", "\"$tlsPinSha256\"")
     }
 }
 

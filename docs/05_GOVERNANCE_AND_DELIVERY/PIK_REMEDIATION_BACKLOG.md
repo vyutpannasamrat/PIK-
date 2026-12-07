@@ -1,35 +1,28 @@
 # PIK — Prioritised Remediation Backlog
 
 - **Audit Date**: 2026-12-07
-- **Target Commit**: `56f535e` (`main`)
+- **Target Commit**: `main` (remediated in `898cdc8`, `9a123d8`)
 
 ---
 
 ## P0 — Critical Security, Privacy, Financial & Foundation
-1. **Configure Environment-Aware `API_BASE_URL` & TLS Pins (`GAP-INT-001`, `SEC-AUD-001`)**
-   - **Files**: `core/core-network/src/main/kotlin/com/pik/core/network/NetworkModule.kt:44-57`
-   - **Action**: Replace hardcoded `https://api.pik.internal/` with `BuildConfig.API_BASE_URL` (`local` emulator/LAN, `staging`, `production`) and configure `CertificatePinConfig` for staging/prod.
-   - **Regression Test**: Unit test verifying `NetworkModule` rejects cleartext and binds pins when configured.
-2. **Wire `SecureTokenStore` into `AuthTokenProvider` (`GAP-INT-002`, `SEC-AUD-002`)**
-   - **Files**: `core/core-network/.../NetworkModule.kt:40`, `data/.../DefaultAuthRepository.kt:32`, `core/core-security/.../SecureTokenStore.kt`
-   - **Action**: Replace `InMemoryAuthTokenProvider` in Hilt DI with a `SecureTokenStore`-backed `AuthTokenProvider`.
-   - **Regression Test**: Instrumentation/unit test verifying token persistence across repository re-instantiation and clearing on logout/DSAR deletion.
+1. **Configure Environment-Aware `API_BASE_URL` & TLS Pins (`GAP-INT-001`, `SEC-AUD-001`) — `DONE` (`898cdc8` + configurable `PIK_TLS_PIN_HOST`/`PIK_TLS_PIN_SHA256`)**
+   - **Files**: `core/core-network/build.gradle.kts`, `core/core-network/src/main/kotlin/com/pik/core/network/NetworkModule.kt`
+   - **Regression Test**: `NetworkConfigRegressionTest.kt`.
+2. **Wire `SecureTokenStore` into `AuthTokenProvider` (`GAP-INT-002`, `SEC-AUD-002`) — `DONE` (`898cdc8`)**
+   - **Files**: `core/core-network/src/main/kotlin/com/pik/core/network/AuthInterceptor.kt`, `NetworkModule.kt`, `data/src/main/kotlin/com/pik/data/auth/DefaultAuthRepository.kt`
+   - **Regression Test**: `NetworkConfigRegressionTest.kt`.
 
 ## P1 — Core Functional Integration Broken
-3. **Connect `DuoWalletScreen` to `DuoWalletViewModel` (`GAP-INT-003`)**
-   - **Files**: `feature/expenses/src/main/kotlin/com/pik/feature/expenses/DuoWalletScreen.kt:21-52`
-   - **Action**: Inject `DuoWalletViewModel`, render `Loading`/`Empty`/`Error`/`Success` states, and wire expense creation + mutual settlement to `/api/v1/finance/*`.
-   - **Regression Test**: `DuoWalletViewModelTest` + Compose UI test verifying real repository calls (no hardcoded `650.00`).
-4. **Connect `ConsentCentreScreen` to `SafetyViewModel` (`GAP-INT-004`, `SEC-AUD-003`)**
-   - **Files**: `feature/safety/src/main/kotlin/com/pik/feature/safety/ConsentCentreScreen.kt:29-80`
-   - **Action**: Inject `SafetyViewModel` so consent toggles, block, and unblock persist via `/api/v1/safety/*` and `/api/v1/consents`.
-   - **Regression Test**: `SafetyViewModelTest` + UI test verifying block/unblock persistence.
-5. **Connect `HelpSupportScreen` to `/api/v1/support/*` (`GAP-INT-005`)**
-   - **Files**: `feature/support/src/main/kotlin/com/pik/feature/support/HelpSupportScreen.kt`, `:domain`, `:data`
-   - **Action**: Add `SupportRepository` + `DefaultSupportRepository` + `SupportViewModel` calling `PikApiService` (`/api/v1/support/categories`, `/api/v1/support/tickets`).
-   - **Regression Test**: `SupportViewModelTest` verifying ticket submission and list hydration.
-6. **Execute Physical-Device Install & E2E Smoke Suite (`GAP-INT-008`)**
-   - **Action**: Connect an Android 16 physical device (`adb devices -l`), install `app-debug.apk`, and execute real login/discovery/chat/finance/support journeys against staging backend.
+3. **Connect `DuoWalletScreen` to `DuoWalletViewModel` (`GAP-INT-003`) — `DONE` (`898cdc8`)**
+   - **Files**: `feature/expenses/src/main/kotlin/com/pik/feature/expenses/DuoWalletScreen.kt`
+4. **Connect `ConsentCentreScreen` to `SafetyViewModel` (`GAP-INT-004`, `SEC-AUD-003`) — `DONE` (`898cdc8`)**
+   - **Files**: `feature/safety/src/main/kotlin/com/pik/feature/safety/ConsentCentreScreen.kt`
+5. **Connect `HelpSupportScreen` to `/api/v1/support/*` (`GAP-INT-005`) — `DONE` (`9a123d8`)**
+   - **Files**: `domain/.../SupportModels.kt`, `data/.../DefaultSupportRepository.kt`, `feature/support/.../SupportViewModel.kt`, `HelpSupportScreen.kt`
+   - **Regression Test**: `SupportViewModelTest.kt`.
+6. **Execute Physical-Device Install & E2E Smoke Suite (`GAP-INT-008`) — `BLOCKED` (hardware not attached)**
+   - **Action**: Connect an Android 16 physical device (`adb devices -l`), install `app-debug.apk` built with `-PPIK_API_BASE_URL`, and execute `DEV-01`–`DEV-08` from `PIK_DEVICE_ACCEPTANCE_PREPARATION.md`.
 
 ## P2 — Significant Features Incomplete or Snapshot-Only
 7. **Wire Remaining UI-Only Screens (`VerificationScreen`, `ConnectionPortalScreen`, `PromisesScreen`, `SelfCareScreen`, `AchievementsScreen`, `StoriesScreen`) (`GAP-INT-006`)**

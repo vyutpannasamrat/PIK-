@@ -45,12 +45,24 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideOkHttpClient(tokenProvider: AuthTokenProvider): OkHttpClient = buildOkHttpClient(
-        isDebug = BuildConfig.DEBUG,
-        pinConfigs = emptyList(),
-        tokenProvider = tokenProvider,
-        logger = { /* No-op in release builds (SEC-09) */ },
-    )
+    fun provideOkHttpClient(tokenProvider: AuthTokenProvider): OkHttpClient {
+        val pins = if (BuildConfig.TLS_PIN_HOST.isNotBlank() && BuildConfig.TLS_PIN_SHA256.isNotBlank()) {
+            listOf(
+                CertificatePinConfig(
+                    host = BuildConfig.TLS_PIN_HOST,
+                    sha256Pins = BuildConfig.TLS_PIN_SHA256.split(",").map { it.trim() }.filter { it.isNotEmpty() },
+                ),
+            )
+        } else {
+            emptyList()
+        }
+        return buildOkHttpClient(
+            isDebug = BuildConfig.DEBUG,
+            pinConfigs = pins,
+            tokenProvider = tokenProvider,
+            logger = { /* No-op in release builds (SEC-09) */ },
+        )
+    }
 
     @Provides
     @Singleton
