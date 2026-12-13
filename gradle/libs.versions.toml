@@ -31,7 +31,7 @@ tink = "1.15.0"
 sqlcipher = "4.6.1"
 sqlite = "2.4.0"
 playIntegrity = "1.4.0"
-firebaseMessaging = "24.1.0"
+firebaseMessaging = "26.0.3"
 googleServices = "4.4.2"
 
 # Testing & Quality
