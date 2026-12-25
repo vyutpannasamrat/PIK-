@@ -141,7 +141,7 @@ test("Security, IDOR, pagination, media access, moderation trust boundary, and S
 test("Every SQL migration CREATE TABLE has ENABLE ROW LEVEL SECURITY across 0001–0012", async () => {
   const { readdirSync, readFileSync } = await import("node:fs");
   const { join, resolve } = await import("node:path");
-  const migDir = resolve(process.cwd(), "../supabase/migrations");
+  const migDir = resolve(import.meta.dirname, "../../supabase/migrations");
   const files = readdirSync(migDir).filter((f) => f.endsWith(".sql") && !f.includes("rollback")).sort();
   const created = new Set();
   const rlsEnabled = new Set();

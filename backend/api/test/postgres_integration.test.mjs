@@ -331,7 +331,7 @@ test(
           CREATE TABLE IF NOT EXISTS encrypted_messages (id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL, sender_id TEXT NOT NULL, client_idempotency_key TEXT NOT NULL, sequence_number BIGINT NOT NULL, ciphertext_b64 TEXT NOT NULL, message_kind TEXT NOT NULL, delivery_state TEXT NOT NULL DEFAULT 'SENT', created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), UNIQUE (conversation_id, client_idempotency_key));
           CREATE TABLE IF NOT EXISTS financial_expenses (id TEXT PRIMARY KEY, connection_id TEXT NOT NULL, payer_id TEXT NOT NULL, total_amount NUMERIC(12,2) NOT NULL, currency CHAR(3) NOT NULL DEFAULT 'INR', category TEXT NOT NULL, mutual_agreement_confirmed BOOLEAN NOT NULL DEFAULT FALSE, idempotency_key TEXT UNIQUE NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
           CREATE TABLE IF NOT EXISTS financial_expense_shares (expense_id TEXT NOT NULL, participant_id TEXT NOT NULL, share_amount NUMERIC(12,2) NOT NULL, is_settled BOOLEAN NOT NULL DEFAULT FALSE, PRIMARY KEY (expense_id, participant_id));
-          CREATE TABLE IF NOT EXISTS support_tickets (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, category_slug TEXT NOT NULL, subject TEXT NOT NULL, status TEXT NOT NULL, priority TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
+          CREATE TABLE IF NOT EXISTS support_tickets (id TEXT PRIMARY KEY, ticket_number TEXT UNIQUE NOT NULL, requester_user_id TEXT NOT NULL, category_id TEXT NOT NULL, subject TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', status TEXT NOT NULL, priority TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
         `);
       });
 
@@ -349,7 +349,7 @@ test(
       await assert.rejects(
         () =>
           repo.withTransaction(async (client) => {
-            await client.query(`INSERT INTO support_tickets (id, user_id, category_slug, subject, status, priority) VALUES ('t-rb', 'u-live-1', 'other', 'Should rollback', 'OPEN', 'NORMAL')`);
+            await client.query(`INSERT INTO support_tickets (id, ticket_number, requester_user_id, category_id, subject, description, status, priority) VALUES ('t-rb', 'PIK-RB-1', 'u-live-1', 'other', 'Should rollback', '', 'OPEN', 'NORMAL')`);
             throw new Error("forced_pg_rollback");
           }),
         /forced_pg_rollback/,
