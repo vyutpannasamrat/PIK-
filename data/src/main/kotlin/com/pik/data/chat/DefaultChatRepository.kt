@@ -1,18 +1,23 @@
 package com.pik.data.chat
 
+import com.pik.core.database.UserSessionDao
 import com.pik.core.network.BlockUserRequestDto
 import com.pik.core.network.ChatMessageDto
 import com.pik.core.network.DeleteMessageRequestDto
+import com.pik.core.network.EditChatMessageRequestDto
 import com.pik.core.network.PikApiService
 import com.pik.core.network.SafetyReportRequestDto
 import com.pik.core.network.ModerationAppealRequestDto
+import com.pik.core.network.ReactChatMessageRequestDto
 import com.pik.core.network.SendChatMessageRequestDto
 import com.pik.core.network.UpdateMessageStateRequestDto
 import com.pik.domain.chat.ChatConversation
 import com.pik.domain.chat.ChatMessage
+import com.pik.domain.chat.ChatMessagesPage
 import com.pik.domain.chat.ChatRepository
 import com.pik.domain.chat.E2eeCipher
 import com.pik.domain.chat.MessageDeliveryState
+import com.pik.domain.chat.PrimaryReaction
 import com.pik.domain.safety.ModerationCase
 import com.pik.domain.safety.SafetyReportRequest
 import com.pik.domain.safety.SafetyRepository
@@ -23,6 +28,7 @@ import javax.inject.Singleton
 class DefaultChatRepository @Inject constructor(
     private val apiService: PikApiService,
     private val e2eeCipher: E2eeCipher,
+    private val userSessionDao: UserSessionDao,
 ) : ChatRepository {
 
     override suspend fun listConversations(): Result<List<ChatConversation>> = runCatching {
@@ -31,8 +37,16 @@ class DefaultChatRepository @Inject constructor(
         }
     }
 
-    override suspend fun getMessages(conversationId: String): Result<List<ChatMessage>> = runCatching {
-        apiService.getChatMessages(conversationId).data.messages.map { dto ->
+    override suspend fun getMessages(conversationId: String): Result<List<ChatMessage>> =
+        getMessagesPage(conversationId, beforeSeq = null, limit = 50).map { it.messages }
+
+    override suspend fun getMessagesPage(
+        conversationId: String,
+        beforeSeq: Long?,
+        limit: Int,
+    ): Result<ChatMessagesPage> = runCatching {
+        val payload = apiService.getChatMessages(conversationId, beforeSeq = beforeSeq, limit = limit).data
+        val mapped = payload.messages.map { dto ->
             val decrypted = if (dto.deletedForAll) {
                 "[Message deleted]"
             } else if (dto.ciphertextB64.isNotBlank()) {
@@ -42,6 +56,7 @@ class DefaultChatRepository @Inject constructor(
             }
             dto.toDomain(decryptedBody = decrypted)
         }
+        ChatMessagesPage(messages = mapped, hasMore = payload.hasMore)
     }
 
     override suspend fun sendMessage(
@@ -49,10 +64,14 @@ class DefaultChatRepository @Inject constructor(
         members: List<String>,
         clientIdempotencyKey: String,
         plaintext: String,
+        replyToMessageId: String?,
     ): Result<ChatMessage> = runCatching {
         e2eeCipher.ensureDevicePreKeysPublished()
-        members.firstOrNull()?.let { peerId ->
-            e2eeCipher.establishSessionWithPeer(conversationId, peerId)
+        val selfUserId = userSessionDao.getLatest()?.userId
+        val peerId = members.firstOrNull { it.isNotBlank() && it != selfUserId }
+            ?: members.firstOrNull { it.isNotBlank() }
+        peerId?.let {
+            e2eeCipher.establishSessionWithPeer(conversationId, it)
         }
         val ciphertextB64 = e2eeCipher.encryptForConversation(conversationId, plaintext).getOrThrow()
         apiService.sendChatMessage(
@@ -61,7 +80,19 @@ class DefaultChatRepository @Inject constructor(
                 conversationMembers = members,
                 clientIdempotencyKey = clientIdempotencyKey,
                 ciphertextB64 = ciphertextB64,
+                replyToMessageId = replyToMessageId,
             ),
+        ).data.toDomain(decryptedBody = plaintext)
+    }
+
+    override suspend fun editMessage(
+        conversationId: String,
+        messageId: String,
+        plaintext: String,
+    ): Result<ChatMessage> = runCatching {
+        val ciphertextB64 = e2eeCipher.encryptForConversation(conversationId, plaintext).getOrThrow()
+        apiService.editChatMessage(
+            EditChatMessageRequestDto(messageId = messageId, ciphertextB64 = ciphertextB64),
         ).data.toDomain(decryptedBody = plaintext)
     }
 
@@ -86,6 +117,11 @@ class DefaultChatRepository @Inject constructor(
             apiService.updateMessageState(UpdateMessageStateRequestDto(messageId, state.name)).data.toDomain()
         }
 
+    override suspend fun reactToMessage(messageId: String, reaction: PrimaryReaction): Result<ChatMessage> =
+        runCatching {
+            apiService.reactToChatMessage(ReactChatMessageRequestDto(messageId, reaction.name)).data.toDomain()
+        }
+
     override suspend fun deleteMessage(messageId: String): Result<ChatMessage> = runCatching {
         apiService.deleteChatMessage(DeleteMessageRequestDto(messageId)).data.toDomain()
     }
@@ -103,6 +139,11 @@ class DefaultChatRepository @Inject constructor(
         },
         deliveryState = MessageDeliveryState.entries.firstOrNull { it.name == deliveryState }
             ?: MessageDeliveryState.SENT,
+        reactions = reactions.mapNotNull { (userId, raw) ->
+            PrimaryReaction.entries.firstOrNull { it.name == raw }?.let { userId to it }
+        }.toMap(),
+        replyToMessageId = replyToMessageId,
+        editedAt = editedAt,
         createdAtEpochMs = System.currentTimeMillis(),
         deletedForAll = deletedForAll,
     )

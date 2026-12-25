@@ -30,14 +30,23 @@ class SupportViewModel @Inject constructor(
 
     fun loadTickets() {
         viewModelScope.launch {
-            supportRepository.listTickets().onSuccess { list ->
-                _uiState.value = PikUiState.Success(current().copy(tickets = list))
-            }
+            supportRepository.listTickets()
+                .onSuccess { list ->
+                    _uiState.value = PikUiState.Success(current().copy(tickets = list, statusMessage = null))
+                }
+                .onFailure { err ->
+                    _uiState.value = PikUiState.Error(err.message ?: "Unable to load support tickets. Please retry.")
+                }
         }
     }
 
     fun submitTicket(category: SupportCategory, subject: String, description: String) {
-        if (subject.isBlank() || description.isBlank()) return
+        if (subject.isBlank() || description.isBlank()) {
+            _uiState.value = PikUiState.Success(
+                current().copy(statusMessage = "Subject and description are required."),
+            )
+            return
+        }
         val prev = current()
         viewModelScope.launch {
             supportRepository.createTicket(
@@ -51,8 +60,10 @@ class SupportViewModel @Inject constructor(
                         statusMessage = "Ticket ${created.ticketNumber} submitted to human support",
                     ),
                 )
-            }.onFailure {
-                _uiState.value = PikUiState.Error("Failed to submit support ticket. Please retry.")
+            }.onFailure { err ->
+                _uiState.value = PikUiState.Success(
+                    prev.copy(statusMessage = err.message ?: "Failed to submit support ticket. Please retry."),
+                )
             }
         }
     }

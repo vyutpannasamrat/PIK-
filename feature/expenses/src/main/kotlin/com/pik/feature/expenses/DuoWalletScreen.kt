@@ -24,22 +24,24 @@ import com.pik.core.designsystem.PikPrimaryButton
 import com.pik.core.designsystem.PikStateContainer
 import com.pik.core.designsystem.PikSurfaceCard
 import com.pik.core.designsystem.PikTextField
-import com.pik.domain.financial.ExpenseShare
 import java.math.BigDecimal
 
 @Composable
 fun DuoWalletScreen(
-    connectionId: String = "conn-1",
+    connectionId: String = "",
     viewModel: DuoWalletViewModel = hiltViewModel(),
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var connectionIdInput by remember(connectionId) { mutableStateOf(connectionId) }
     var titleInput by remember { mutableStateOf("") }
     var amountInput by remember { mutableStateOf("") }
-    var partnerInput by remember { mutableStateOf("partner") }
+    var partnerInput by remember { mutableStateOf("") }
 
     LaunchedEffect(connectionId) {
-        viewModel.loadExpenses(connectionId)
+        if (connectionId.isNotBlank()) {
+            viewModel.loadExpenses(connectionId)
+        }
     }
 
     Column(
@@ -49,7 +51,9 @@ fun DuoWalletScreen(
         Text("DUO WALLET", style = MaterialTheme.typography.headlineSmall)
         PikStateContainer(
             state = uiState,
-            onRetry = { viewModel.loadExpenses(connectionId) },
+            onRetry = {
+                if (connectionIdInput.isNotBlank()) viewModel.loadExpenses(connectionIdInput.trim())
+            },
         ) { data ->
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -69,7 +73,8 @@ fun DuoWalletScreen(
                             Text(msg, style = MaterialTheme.typography.labelMedium)
                         }
                         OutlinedButton(
-                            onClick = { viewModel.confirmSettlement(connectionId) },
+                            enabled = connectionIdInput.isNotBlank(),
+                            onClick = { viewModel.confirmSettlement(connectionIdInput.trim()) },
                             modifier = Modifier.padding(top = 8.dp),
                         ) {
                             Text("Confirm Mutual Settlement")
@@ -79,6 +84,14 @@ fun DuoWalletScreen(
                 item {
                     PikSurfaceCard {
                         Text("Record Shared Expense", style = MaterialTheme.typography.titleMedium)
+                        PikTextField(value = connectionIdInput, onValueChange = { connectionIdInput = it }, label = "Connection ID")
+                        OutlinedButton(
+                            enabled = connectionIdInput.isNotBlank(),
+                            onClick = { viewModel.loadExpenses(connectionIdInput.trim()) },
+                            modifier = Modifier.padding(vertical = 4.dp),
+                        ) {
+                            Text("Load Expenses")
+                        }
                         PikTextField(value = titleInput, onValueChange = { titleInput = it }, label = "Category / Title")
                         PikTextField(value = amountInput, onValueChange = { amountInput = it }, label = "Amount (INR)")
                         PikTextField(value = partnerInput, onValueChange = { partnerInput = it }, label = "Partner User ID")
@@ -86,16 +99,12 @@ fun DuoWalletScreen(
                             text = "Add Split Expense",
                             onClick = {
                                 val parsed = amountInput.trim().toBigDecimalOrNull()
-                                if (titleInput.isNotBlank() && parsed != null && parsed > BigDecimal.ZERO && partnerInput.isNotBlank()) {
-                                    val shares = FinancialLedgerEngine.splitEqually(parsed, 2)
-                                    viewModel.addSharedExpense(
-                                        connectionId = connectionId,
-                                        title = titleInput.trim(),
+                                if (parsed != null && parsed > BigDecimal.ZERO) {
+                                    viewModel.addSplitExpenseForSignedInUser(
+                                        connectionId = connectionIdInput,
+                                        title = titleInput,
                                         totalAmount = parsed,
-                                        shares = listOf(
-                                            ExpenseShare("me", shares[0], true),
-                                            ExpenseShare(partnerInput.trim(), shares[1], false),
-                                        ),
+                                        partnerUserId = partnerInput,
                                     )
                                     titleInput = ""
                                     amountInput = ""

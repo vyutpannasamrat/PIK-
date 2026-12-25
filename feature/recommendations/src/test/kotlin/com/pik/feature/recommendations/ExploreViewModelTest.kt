@@ -56,4 +56,22 @@ class ExploreViewModelTest {
         vm.proposeExperience("", "MOVIE", "")
         assertTrue(vm.uiState.value is PikUiState.Error)
     }
+
+    @Test
+    fun `loadProposals and computeOverlap hydrate Explore state without belief inference`() = runTest {
+        val p = ExperienceProposal("p2", "Music Walk", "CITY_SECRET", "u3", "PROPOSED")
+        coEvery { repo.listProposals() } returns Result.success(listOf(p))
+        coEvery { repo.computeCelebrationOverlap(listOf("music", "lights"), listOf("lights", "food")) } returns Result.success(0.3333)
+
+        val vm = ExploreViewModel(repo)
+        vm.loadProposals()
+        advanceUntilIdle()
+        assertEquals(listOf("p2"), (vm.uiState.value as PikUiState.Success).data.proposals.map { it.id })
+
+        vm.computeOverlap(listOf("music", "lights"), listOf("lights", "food"))
+        advanceUntilIdle()
+        val data = (vm.uiState.value as PikUiState.Success).data
+        assertEquals(0.3333, data.overlapScore!!, 0.0001)
+        assertTrue(data.statusMessage!!.contains("MOD-0008"))
+    }
 }

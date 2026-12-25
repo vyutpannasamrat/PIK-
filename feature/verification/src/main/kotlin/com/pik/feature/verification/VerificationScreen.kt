@@ -74,6 +74,14 @@ fun VerificationScreen(
                     data.notice ?: "Note: Live third-party KYC vendor integration (DigiLocker / Yoti / Veriff) requires production credentials.",
                     style = MaterialTheme.typography.labelMedium,
                 )
+                data.datingEligibilityLabel?.let { status ->
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Server Feature Eligibility (F-29)", style = MaterialTheme.typography.titleMedium)
+                            Text("Dating Discovery: $status", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
             }
         }
     }

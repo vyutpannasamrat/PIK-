@@ -18,6 +18,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +41,10 @@ fun ExploreScreen(
     var title by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("DATE_ROULETTE") }
     var partnerUserId by remember { mutableStateOf("") }
+
+    LaunchedEffect(Unit) {
+        viewModel.loadProposals()
+    }
 
     Column(
         modifier = modifier.fillMaxSize().padding(16.dp),
@@ -97,6 +102,9 @@ fun ExploreScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(state.message, color = MaterialTheme.colorScheme.error)
+                    Button(onClick = { viewModel.loadProposals() }) {
+                        Text("Retry")
+                    }
                 }
             }
             is PikUiState.Empty, is PikUiState.Offline, is PikUiState.Disabled -> {

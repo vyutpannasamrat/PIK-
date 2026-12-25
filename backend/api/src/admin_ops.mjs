@@ -19,9 +19,10 @@ export const STAFF_ROLE_PERMISSIONS = Object.freeze({
     "moderation:legal_hold",
     "audit:read",
     "dashboard:read",
+    "outbox:manage",
   ]),
-  OPS_ADMIN: new Set(["support:read", "support:reply", "support:assign", "dashboard:read", "audit:read"]),
-  SECURITY_ADMIN: new Set(["staff:manage", "audit:read", "dashboard:read"]),
+  OPS_ADMIN: new Set(["support:read", "support:reply", "support:assign", "dashboard:read", "audit:read", "outbox:manage"]),
+  SECURITY_ADMIN: new Set(["staff:manage", "audit:read", "dashboard:read", "outbox:manage"]),
 });
 
 function hashPassword(password, salt = randomBytes(16).toString("hex")) {
@@ -331,5 +332,8 @@ export function createAdminOpsService(
       if (authz.error) return authz.error;
       return okResponse(200, { auditLogs: store.chainedAuditLogs }, correlationId);
     },
+
+    requireStaffPermission,
+    appendChainedAudit,
   };
 }

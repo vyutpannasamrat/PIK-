@@ -1,6 +1,6 @@
 # Pik System & Android Architecture
 
-## 1. Android Modular Architecture (`35` Gradle Modules)
+## 1. Android Modular Architecture (`34` Included Modules + `build-logic` = `35` Projects)
 - **Stack**: Kotlin, Jetpack Compose, Material 3 (`PikTheme`, 6-state `PikUiState`), Navigation Compose type-safe routes (`PikRoute`), Hilt DI, Room + SQLCipher, DataStore, Retrofit + OkHttp, WorkManager, Paging 3, Coil, CameraX, Media3.
 - **Module Layout**:
   - `:app` (`MainActivity`, `MainViewModel` with `SavedStateHandle`, `PikApplication` with debug `StrictMode`, `InAppUpdatePolicy`)
@@ -20,4 +20,4 @@
 
 ## 4. Notifications & India OEM Delivery Guide
 - **Channels (`PikNotificationChannels`)**: `pik_chat_messages`, `pik_matches`, `pik_safety_alerts`, `pik_quiet_digest` — all `VISIBILITY_PRIVATE` on lock screen (never leak plaintext message bodies).
-- **India OEM Reliability (`NG-04`)**: Provide non-intrusive battery-optimization / autostart guidance for MIUI/HyperOS, ColorOS/Realme UI, and OxygenOS so FCM push wakeups are not silently killed.
+- **India OEM Reliability (`NG-04` / `REM-062`)**: `OemBatteryExemptionHelper` (`core-notifications`) is wired into `SettingsScreen` to detect MIUI/HyperOS, ColorOS/Realme UI, OxygenOS, and Vivo FuntouchOS devices and open battery-exemption settings with safe app-details fallback.

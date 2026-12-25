@@ -19,6 +19,7 @@ data class CommunitiesUiData(
     val groups: List<CommunityGroup> = emptyList(),
     val selectedGroupId: String? = null,
     val selectedGroupPosts: List<GroupPost> = emptyList(),
+    val statusMessage: String? = null,
 )
 
 @HiltViewModel
@@ -36,31 +37,62 @@ class CommunitiesViewModel @Inject constructor(
 
     fun loadGroups() {
         viewModelScope.launch {
-            socialRepository.listGroups().onSuccess { groups ->
-                _uiState.value = PikUiState.Success(current().copy(groups = groups))
-            }
+            socialRepository.listGroups()
+                .onSuccess { groups ->
+                    _uiState.value = PikUiState.Success(current().copy(groups = groups, statusMessage = null))
+                }
+                .onFailure { err ->
+                    _uiState.value = PikUiState.Error(err.message ?: "Unable to load communities. Please retry.")
+                }
         }
     }
 
     fun createGroup(name: String, description: String, privacy: GroupPrivacy, mode: ConnectionMode) {
-        if (name.isBlank()) return
+        if (name.isBlank()) {
+            _uiState.value = PikUiState.Success(current().copy(statusMessage = "Community name is required."))
+            return
+        }
         val prev = current()
         viewModelScope.launch {
-            socialRepository.createGroup(name.trim(), description.trim(), privacy, mode).onSuccess { group ->
-                _uiState.value = PikUiState.Success(prev.copy(groups = prev.groups + group))
-            }
+            socialRepository.createGroup(name.trim(), description.trim(), privacy, mode)
+                .onSuccess { group ->
+                    _uiState.value = PikUiState.Success(
+                        prev.copy(groups = prev.groups + group, statusMessage = "Community created: ${group.name}"),
+                    )
+                }
+                .onFailure { err ->
+                    _uiState.value = PikUiState.Success(
+                        prev.copy(statusMessage = err.message ?: "Failed to create community."),
+                    )
+                }
         }
     }
 
     fun joinAndOpenGroup(groupId: String) {
         val prev = current()
         viewModelScope.launch {
-            socialRepository.joinGroup(groupId).onSuccess {
-                val posts = socialRepository.listGroupPosts(groupId).getOrNull() ?: emptyList()
-                _uiState.value = PikUiState.Success(
-                    prev.copy(selectedGroupId = groupId, selectedGroupPosts = posts),
-                )
-            }
+            socialRepository.joinGroup(groupId)
+                .onSuccess {
+                    socialRepository.listGroupPosts(groupId)
+                        .onSuccess { posts ->
+                            _uiState.value = PikUiState.Success(
+                                prev.copy(selectedGroupId = groupId, selectedGroupPosts = posts, statusMessage = null),
+                            )
+                        }
+                        .onFailure { err ->
+                            _uiState.value = PikUiState.Success(
+                                prev.copy(
+                                    selectedGroupId = groupId,
+                                    statusMessage = err.message ?: "Joined community, but failed to load posts.",
+                                ),
+                            )
+                        }
+                }
+                .onFailure { err ->
+                    _uiState.value = PikUiState.Success(
+                        prev.copy(statusMessage = err.message ?: "Unable to join community."),
+                    )
+                }
         }
     }
 
@@ -68,11 +100,17 @@ class CommunitiesViewModel @Inject constructor(
         if (body.isBlank()) return
         val prev = current()
         viewModelScope.launch {
-            socialRepository.createGroupPost(groupId, body.trim()).onSuccess { post ->
-                _uiState.value = PikUiState.Success(
-                    prev.copy(selectedGroupPosts = prev.selectedGroupPosts + post),
-                )
-            }
+            socialRepository.createGroupPost(groupId, body.trim())
+                .onSuccess { post ->
+                    _uiState.value = PikUiState.Success(
+                        prev.copy(selectedGroupPosts = prev.selectedGroupPosts + post, statusMessage = "Posted in community"),
+                    )
+                }
+                .onFailure { err ->
+                    _uiState.value = PikUiState.Success(
+                        prev.copy(statusMessage = err.message ?: "Failed to publish post."),
+                    )
+                }
         }
     }
 }

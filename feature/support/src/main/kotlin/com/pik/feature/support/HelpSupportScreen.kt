@@ -184,6 +184,9 @@ fun HelpSupportScreen(
                     }
                     if (uiState is PikUiState.Error) {
                         Text((uiState as PikUiState.Error).message, style = MaterialTheme.typography.labelMedium)
+                        OutlinedButton(onClick = { viewModel.loadTickets() }) {
+                            Text("Retry")
+                        }
                     }
                 }
             }

@@ -15,7 +15,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class ConnectionPortalUiData(
-    val state: ConnectionState = ConnectionState("conn-1", ConnectionRank.FRIEND, ConnectionStatus.ACTIVE, false, false),
+    val state: ConnectionState = ConnectionState("", ConnectionRank.FRIEND, ConnectionStatus.ACTIVE, false, false),
     val statusMessage: String? = null,
 )
 
@@ -38,11 +38,18 @@ class ConnectionPortalViewModel @Inject constructor(
         targetRank: ConnectionRank,
         bothConfirmed: Boolean,
         confirmExclusive: Boolean = false,
+        connectionId: String = current().state.connectionId,
     ) {
+        if (connectionId.isBlank() || userA.isBlank() || userB.isBlank()) {
+            _uiState.value = PikUiState.Success(
+                current().copy(statusMessage = "Connection ID and both participant IDs are required."),
+            )
+            return
+        }
         val prev = current()
         viewModelScope.launch {
             growthRepository.transitionConnectionRank(
-                connectionId = prev.state.connectionId,
+                connectionId = connectionId.trim(),
                 userA = userA,
                 userB = userB,
                 currentRank = prev.state.currentRank.name,
@@ -54,6 +61,7 @@ class ConnectionPortalViewModel @Inject constructor(
                 _uiState.value = PikUiState.Success(
                     prev.copy(
                         state = prev.state.copy(
+                            connectionId = connectionId.trim(),
                             currentRank = resolvedRank,
                             exclusiveConfirmed = res.exclusiveConfirmed,
                             externalDiscoveryPaused = res.externalDiscoveryPaused,
@@ -61,8 +69,10 @@ class ConnectionPortalViewModel @Inject constructor(
                         statusMessage = "Stage: ${resolvedRank.name} (${res.status})",
                     ),
                 )
-            }.onFailure {
-                _uiState.value = PikUiState.Error("Unable to update connection rank on server.")
+            }.onFailure { err ->
+                _uiState.value = PikUiState.Success(
+                    prev.copy(statusMessage = err.message ?: "Unable to update connection rank on server."),
+                )
             }
         }
     }

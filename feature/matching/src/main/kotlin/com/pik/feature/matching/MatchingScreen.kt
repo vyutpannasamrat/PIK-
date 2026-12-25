@@ -44,6 +44,9 @@ fun MatchingScreen(
         ) {
             item {
                 Text("Connections & Requests", style = MaterialTheme.typography.headlineSmall)
+                data.statusMessage?.let { msg ->
+                    Text(msg, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                }
             }
 
             if (data.incoming.isEmpty() && data.outgoing.isEmpty() && data.matches.isEmpty()) {

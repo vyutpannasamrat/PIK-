@@ -72,8 +72,10 @@ class ProfileViewModel @Inject constructor(
                         prev.copy(profile = updated, statusMessage = "Profile saved (${updated.completionPercent}% complete)."),
                     )
                 }
-                .onFailure {
-                    _uiState.value = PikUiState.Error("Failed to save profile.")
+                .onFailure { err ->
+                    _uiState.value = PikUiState.Success(
+                        prev.copy(statusMessage = err.message ?: "Failed to save profile."),
+                    )
                 }
         }
     }
@@ -88,11 +90,17 @@ class ProfileViewModel @Inject constructor(
             add(idx - 1, item)
         }
         viewModelScope.launch {
-            profileRepository.reorderPhotos(ids).onSuccess { reordered ->
-                _uiState.value = PikUiState.Success(
-                    prev.copy(profile = prev.profile.copy(photos = reordered)),
-                )
-            }
+            profileRepository.reorderPhotos(ids)
+                .onSuccess { reordered ->
+                    _uiState.value = PikUiState.Success(
+                        prev.copy(profile = prev.profile.copy(photos = reordered), statusMessage = "Photo order updated"),
+                    )
+                }
+                .onFailure { err ->
+                    _uiState.value = PikUiState.Success(
+                        prev.copy(statusMessage = err.message ?: "Failed to reorder photos."),
+                    )
+                }
         }
     }
 
@@ -100,11 +108,17 @@ class ProfileViewModel @Inject constructor(
         val prev = current()
         val profile = prev.profile ?: return
         viewModelScope.launch {
-            profileRepository.deletePhoto(photoId).onSuccess { remaining ->
-                _uiState.value = PikUiState.Success(
-                    prev.copy(profile = profile.copy(photos = remaining)),
-                )
-            }
+            profileRepository.deletePhoto(photoId)
+                .onSuccess { remaining ->
+                    _uiState.value = PikUiState.Success(
+                        prev.copy(profile = profile.copy(photos = remaining), statusMessage = "Photo removed"),
+                    )
+                }
+                .onFailure { err ->
+                    _uiState.value = PikUiState.Success(
+                        prev.copy(statusMessage = err.message ?: "Failed to remove photo."),
+                    )
+                }
         }
     }
 
@@ -134,7 +148,9 @@ class ProfileViewModel @Inject constructor(
                     )
                 }
                 .onFailure { err ->
-                    _uiState.value = PikUiState.Error(err.message ?: "Unable to update ${mode.name} mode.")
+                    _uiState.value = PikUiState.Success(
+                        prev.copy(statusMessage = err.message ?: "Unable to update ${mode.name} mode."),
+                    )
                 }
         }
     }
@@ -145,9 +161,17 @@ class ProfileViewModel @Inject constructor(
             profileRepository.submitQuestionResponse(
                 QuestionResponse(questionId = questionId, selectedValues = listOf(selectedOption), skipped = false),
             ).onSuccess { metrics ->
-                val next = profileRepository.getNextQuestion().getOrNull()
+                val nextRes = profileRepository.getNextQuestion()
                 _uiState.value = PikUiState.Success(
-                    prev.copy(nextQuestion = next?.question, metrics = metrics),
+                    prev.copy(
+                        nextQuestion = nextRes.getOrNull()?.question,
+                        metrics = metrics,
+                        statusMessage = if (nextRes.isFailure) "Answer saved; next question unavailable." else "Answer saved",
+                    ),
+                )
+            }.onFailure { err ->
+                _uiState.value = PikUiState.Success(
+                    prev.copy(statusMessage = err.message ?: "Failed to submit answer."),
                 )
             }
         }
@@ -159,9 +183,17 @@ class ProfileViewModel @Inject constructor(
             profileRepository.submitQuestionResponse(
                 QuestionResponse(questionId = questionId, skipped = true),
             ).onSuccess { metrics ->
-                val next = profileRepository.getNextQuestion().getOrNull()
+                val nextRes = profileRepository.getNextQuestion()
                 _uiState.value = PikUiState.Success(
-                    prev.copy(nextQuestion = next?.question, metrics = metrics),
+                    prev.copy(
+                        nextQuestion = nextRes.getOrNull()?.question,
+                        metrics = metrics,
+                        statusMessage = if (nextRes.isFailure) "Skipped; next question unavailable." else "Question skipped",
+                    ),
+                )
+            }.onFailure { err ->
+                _uiState.value = PikUiState.Success(
+                    prev.copy(statusMessage = err.message ?: "Failed to skip question."),
                 )
             }
         }

@@ -25,7 +25,7 @@ export function createPlatformStore(initial = {}) {
 
 export function createPlatformServices(
   store = createPlatformStore(),
-  { env = process.env, allowTestBillingWebhook = false, onPersist } = {},
+  { env = process.env, allowTestBillingWebhook = false, onPersist, getNotificationMode, isBlockedBetween } = {},
 ) {
   const fcmConfigured = Boolean(env.FCM_SERVER_KEY || env.FIREBASE_PROJECT_ID);
   const billingConfigured = Boolean(env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON);
@@ -65,25 +65,47 @@ export function createPlatformServices(
     },
 
     handleDispatchNotification(req, { correlationId, user }) {
-      const { notificationId, category = "CHAT", title = "Pik", hideSensitiveBody = true } = req.body ?? {};
+      const {
+        notificationId,
+        category = "CHAT",
+        title = "Pik",
+        hideSensitiveBody = true,
+        recipientUserId = user.userId,
+      } = req.body ?? {};
       if (!notificationId) {
         return errorResponse(400, "VALIDATION_ERROR", "notificationId is required.", correlationId);
       }
+      if (recipientUserId !== user.userId && isBlockedBetween?.(user.userId, recipientUserId)) {
+        return okResponse(
+          200,
+          { dispatched: false, deduplicated: false, suppressedReason: "USER_BLOCKED", fcmConfigured },
+          correlationId,
+        );
+      }
+      const mode = getNotificationMode?.(recipientUserId);
+      if (mode === "OFF") {
+        return okResponse(
+          200,
+          { dispatched: false, deduplicated: false, suppressedReason: "NOTIFICATIONS_OFF", fcmConfigured },
+          correlationId,
+        );
+      }
       if (store.dispatchedNotificationIds.has(notificationId)) {
-        return okResponse(200, { deduplicated: true, fcmConfigured }, correlationId);
+        return okResponse(200, { dispatched: true, deduplicated: true, fcmConfigured }, correlationId);
       }
       store.dispatchedNotificationIds.add(notificationId);
       persist();
       return okResponse(
         201,
         {
+          dispatched: true,
           deduplicated: false,
           notificationId,
           category,
           title,
           body: hideSensitiveBody ? "New update on Pik" : req.body?.body ?? "New update",
           fcmConfigured,
-          recipientUserId: user.userId,
+          recipientUserId,
         },
         correlationId,
       );

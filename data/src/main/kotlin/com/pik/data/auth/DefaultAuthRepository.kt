@@ -11,6 +11,7 @@ import com.pik.core.network.PikApiService
 import com.pik.core.network.RecoveryRequestDto
 import com.pik.core.network.RefreshRequestDto
 import com.pik.core.network.RegisterRequestDto
+import com.pik.core.network.RevokeSessionsRequestDto
 import com.pik.domain.auth.AccountStatus
 import com.pik.domain.auth.AuthMethod
 import com.pik.domain.auth.AuthRepository
@@ -52,12 +53,13 @@ class DefaultAuthRepository @Inject constructor(
     }
 
     override suspend fun revokeSession(sessionId: String): Result<Unit> = runCatching {
-        apiService.logout()
-        tokenProvider.clearSessionTokens()
-        userSessionDao.clearAll()
+        require(sessionId.isNotBlank()) { "sessionId must not be blank" }
+        apiService.revokeSessions(RevokeSessionsRequestDto(sessionId = sessionId))
     }
 
-    override suspend fun revokeAllOtherSessions(): Result<Unit> = Result.success(Unit)
+    override suspend fun revokeAllOtherSessions(): Result<Unit> = runCatching {
+        apiService.revokeSessions(RevokeSessionsRequestDto(revokeAllOther = true))
+    }
 
     override suspend fun register(
         email: String,

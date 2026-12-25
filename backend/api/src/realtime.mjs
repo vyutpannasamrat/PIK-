@@ -18,6 +18,8 @@ export function createRealtimeStore(initial = {}) {
   };
 }
 
+const MAX_REALTIME_EVENTS = 1000;
+
 export function createRealtimeService(store = createRealtimeStore(), { onPersist } = {}) {
   function persist() {
     onPersist?.(store);
@@ -46,18 +48,28 @@ export function createRealtimeService(store = createRealtimeStore(), { onPersist
       };
       store.seenEventIds.add(eventId);
       store.events.push(evt);
+      if (store.events.length > MAX_REALTIME_EVENTS) {
+        const dropped = store.events.splice(0, store.events.length - MAX_REALTIME_EVENTS);
+        for (const d of dropped) store.seenEventIds.delete(d.eventId);
+      }
       persist();
       return okResponse(201, { deduplicated: false, event: evt }, correlationId);
     },
 
     handlePollEvents(req, { correlationId, user }) {
       const sinceSeq = Number(req.query?.sinceSeq ?? 0);
-      const events = store.events.filter(
+      const limit = Math.min(Math.max(Number(req.query?.limit ?? 100) || 100, 1), 200);
+      const matching = store.events.filter(
         (e) =>
           e.seq > sinceSeq &&
           (e.actorUserId === user.userId || e.recipientUserIds.includes(user.userId)),
       );
-      return okResponse(200, { latestSeq: store.seq, events }, correlationId);
+      const events = matching.slice(0, limit);
+      return okResponse(
+        200,
+        { latestSeq: store.seq, events, hasMore: matching.length > events.length },
+        correlationId,
+      );
     },
   };
 }

@@ -3,6 +3,10 @@ package com.pik.data.chat
 import com.pik.core.database.E2eeKeyDao
 import com.pik.core.database.E2eePreKeyEntity
 import com.pik.core.database.E2eeSessionEntity
+import com.pik.core.database.UserSessionDao
+import com.pik.core.database.UserSessionEntity
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import com.pik.core.network.ApiEnvelopeDto
 import com.pik.core.network.ChatMessageDto
 import com.pik.core.network.ChatMessagesPayloadDto
@@ -133,10 +137,22 @@ class DefaultE2eeCipherTest {
             )
         }
 
+        val sessionDao = object : UserSessionDao {
+            override suspend fun upsert(session: UserSessionEntity) {}
+            override suspend fun getLatest(): UserSessionEntity? = UserSessionEntity(
+                userId = "u1",
+                displayName = "Alice",
+                activeMode = "FRIENDS",
+                isAgeVerified = true,
+                updatedAtEpochMs = 1L,
+            )
+            override fun observeLatest(): Flow<UserSessionEntity?> = flowOf(null)
+            override suspend fun clearAll() {}
+        }
         val cipher = DefaultE2eeCipher(dao, keystore, apiService)
-        val repo = DefaultChatRepository(apiService, cipher)
+        val repo = DefaultChatRepository(apiService, cipher, sessionDao)
 
-        val sent = repo.sendMessage("conv-e2ee", listOf("u2"), "idem-1", "Secret Pik Hello").getOrThrow()
+        val sent = repo.sendMessage("conv-e2ee", listOf("u1", "u2"), "idem-1", "Secret Pik Hello").getOrThrow()
         assertEquals("Secret Pik Hello", sent.decryptedBody)
         assertNotEquals(
             Base64.getEncoder().encodeToString("Secret Pik Hello".toByteArray()),
@@ -175,7 +191,7 @@ class DefaultE2eeCipherTest {
         val wireB64 = Base64.getEncoder().encodeToString(
             java.nio.ByteBuffer.allocate(8 + rawEnc.size).putLong(1L).put(rawEnc).array(),
         )
-        coEvery { apiService.getChatMessages("conv-e2ee") } returns ApiEnvelopeDto(
+        coEvery { apiService.getChatMessages("conv-e2ee", null, 50) } returns ApiEnvelopeDto(
             data = ChatMessagesPayloadDto(
                 conversationId = "conv-e2ee",
                 messages = listOf(

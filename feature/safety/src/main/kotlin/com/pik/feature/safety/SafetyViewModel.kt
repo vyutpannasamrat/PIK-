@@ -35,9 +35,13 @@ class SafetyViewModel @Inject constructor(
 
     fun refreshBlocks() {
         viewModelScope.launch {
-            safetyRepository.listBlockedUsers().onSuccess { ids ->
-                _uiState.value = PikUiState.Success(current().copy(blockedUserIds = ids))
-            }
+            safetyRepository.listBlockedUsers()
+                .onSuccess { ids ->
+                    _uiState.value = PikUiState.Success(current().copy(blockedUserIds = ids, statusMessage = null))
+                }
+                .onFailure { err ->
+                    _uiState.value = PikUiState.Error(err.message ?: "Unable to load blocked users. Please retry.")
+                }
         }
     }
 
@@ -45,42 +49,59 @@ class SafetyViewModel @Inject constructor(
         if (targetUserId.isBlank()) return
         val prev = current()
         viewModelScope.launch {
-            safetyRepository.blockUser(targetUserId).onSuccess { ids ->
-                _uiState.value = PikUiState.Success(
-                    prev.copy(blockedUserIds = ids, statusMessage = "Blocked $targetUserId"),
-                )
-            }
+            safetyRepository.blockUser(targetUserId.trim())
+                .onSuccess { ids ->
+                    _uiState.value = PikUiState.Success(
+                        prev.copy(blockedUserIds = ids, statusMessage = "Blocked ${targetUserId.trim()}"),
+                    )
+                }
+                .onFailure { err ->
+                    _uiState.value = PikUiState.Success(
+                        prev.copy(statusMessage = err.message ?: "Failed to block user. Please retry."),
+                    )
+                }
         }
     }
 
     fun unblockUser(targetUserId: String) {
         val prev = current()
         viewModelScope.launch {
-            safetyRepository.unblockUser(targetUserId).onSuccess { ids ->
-                _uiState.value = PikUiState.Success(
-                    prev.copy(blockedUserIds = ids, statusMessage = "Unblocked $targetUserId"),
-                )
-            }
+            safetyRepository.unblockUser(targetUserId.trim())
+                .onSuccess { ids ->
+                    _uiState.value = PikUiState.Success(
+                        prev.copy(blockedUserIds = ids, statusMessage = "Unblocked ${targetUserId.trim()}"),
+                    )
+                }
+                .onFailure { err ->
+                    _uiState.value = PikUiState.Success(
+                        prev.copy(statusMessage = err.message ?: "Failed to unblock user. Please retry."),
+                    )
+                }
         }
     }
 
     fun submitReport(targetUserId: String, category: ReportCategory, notes: String) {
-        if (targetUserId.isBlank()) return
+        if (targetUserId.isBlank()) {
+            _uiState.value = PikUiState.Success(current().copy(statusMessage = "Target user ID is required."))
+            return
+        }
         val prev = current()
         viewModelScope.launch {
             safetyRepository.submitReport(
                 SafetyReportRequest(
-                    targetUserId = targetUserId,
+                    targetUserId = targetUserId.trim(),
                     targetMessageId = null,
                     category = category,
-                    notes = notes,
+                    notes = notes.trim(),
                 ),
             ).onSuccess { modCase ->
                 _uiState.value = PikUiState.Success(
                     prev.copy(lastCreatedCase = modCase, statusMessage = "Report submitted (${modCase.status})"),
                 )
-            }.onFailure {
-                _uiState.value = PikUiState.Error("Unable to submit safety report.")
+            }.onFailure { err ->
+                _uiState.value = PikUiState.Success(
+                    prev.copy(statusMessage = err.message ?: "Unable to submit safety report. Please retry."),
+                )
             }
         }
     }

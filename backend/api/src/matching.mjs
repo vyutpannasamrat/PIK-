@@ -17,7 +17,7 @@ export function createMatchingStore(initial = {}) {
   };
 }
 
-export function createMatchingService(store = createMatchingStore(), { onPersist } = {}) {
+export function createMatchingService(store = createMatchingStore(), { onPersist, isBlockedBetween } = {}) {
   function persist() {
     onPersist?.(store);
   }
@@ -54,7 +54,11 @@ export function createMatchingService(store = createMatchingStore(), { onPersist
       if (!targetUserId || targetUserId === user.userId || !VALID_MODES.has(mode)) {
         return errorResponse(400, "VALIDATION_ERROR", "Valid targetUserId and mode are required.", correlationId);
       }
-      if (isBlocked(user.userId, targetUserId) || (Array.isArray(body.blockedUserIds) && body.blockedUserIds.includes(targetUserId))) {
+      if (
+        isBlocked(user.userId, targetUserId) ||
+        isBlockedBetween?.(user.userId, targetUserId) ||
+        (Array.isArray(body.blockedUserIds) && body.blockedUserIds.includes(targetUserId))
+      ) {
         return errorResponse(403, "USER_BLOCKED", "Cannot send request to a blocked user.", correlationId);
       }
       if (findActiveConnection(user.userId, targetUserId, mode)) {

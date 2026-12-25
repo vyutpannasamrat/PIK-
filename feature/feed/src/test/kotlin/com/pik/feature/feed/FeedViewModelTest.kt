@@ -51,4 +51,36 @@ class FeedViewModelTest {
         advanceUntilIdle()
         assertEquals(PrimaryReaction.ROSE, (vm.uiState.value as PikUiState.Success).data.posts.first().reactionsByUser["u1"])
     }
+
+    @Test
+    fun `editPost, savePost, deletePost, and refresh error propagate cleanly`() = runTest {
+        val created = FeedPost("p1", "u1", ConnectionMode.FRIENDS, SocialAudience.PUBLIC, "Hello!", emptyMap(), emptyList(), "2026-12-06T00:00:00Z")
+        val edited = created.copy(body = "Hello Edited!")
+        coEvery { socialRepo.createPost("Hello!", SocialAudience.PUBLIC, ConnectionMode.FRIENDS) } returns Result.success(created)
+        coEvery { socialRepo.editPost("p1", "Hello Edited!", null) } returns Result.success(edited)
+        coEvery { socialRepo.savePost("p1") } returns Result.success(listOf("p1"))
+        coEvery { socialRepo.deletePost("p1") } returns Result.success(Unit)
+        coEvery { socialRepo.getFeed(ConnectionMode.FRIENDS) } returns Result.failure(IllegalStateException("Network down"))
+        coEvery { socialRepo.listStories() } returns Result.failure(IllegalStateException("Network down"))
+
+        val vm = FeedViewModel(socialRepo)
+        vm.createPost("Hello!", SocialAudience.PUBLIC)
+        advanceUntilIdle()
+
+        vm.editPost("p1", "Hello Edited!")
+        advanceUntilIdle()
+        assertEquals("Hello Edited!", (vm.uiState.value as PikUiState.Success).data.posts.single().body)
+
+        vm.savePost("p1")
+        advanceUntilIdle()
+        assertEquals(setOf("p1"), (vm.uiState.value as PikUiState.Success).data.savedPostIds)
+
+        vm.deletePost("p1")
+        advanceUntilIdle()
+        assertEquals(0, (vm.uiState.value as PikUiState.Success).data.posts.size)
+
+        vm.refresh()
+        advanceUntilIdle()
+        assertEquals(true, vm.uiState.value is PikUiState.Error)
+    }
 }

@@ -302,11 +302,15 @@ export function createPersistenceRepository({
       };
     },
     saveMatchingSnapshot(store) {
-      return persistDomain("matching", {
-        requestsById: Array.from(store.requestsById.entries()),
-        connectionsById: Array.from(store.connectionsById.entries()),
-        blocksByUserId: Array.from(store.blocksByUserId.entries()),
-      });
+      return persistDomain(
+        "matching",
+        {
+          requestsById: Array.from(store.requestsById.entries()),
+          connectionsById: Array.from(store.connectionsById.entries()),
+          blocksByUserId: Array.from(store.blocksByUserId.entries()),
+        },
+        relationalRepos ? () => relationalRepos.saveMatchingRelational(store) : null,
+      );
     },
 
     loadChatSnapshot() {
@@ -317,6 +321,7 @@ export function createPersistenceRepository({
         seqByConv: new Map(c.seqByConv ?? []),
         firstContactsBySender: new Map(c.firstContactsBySender ?? []),
         conversationsById: new Map(c.conversationsById ?? []),
+        preKeyBundlesByUserId: new Map(c.preKeyBundlesByUserId ?? []),
       };
     },
     saveChatSnapshot(store) {
@@ -327,9 +332,54 @@ export function createPersistenceRepository({
           seqByConv: Array.from(store.seqByConv.entries()),
           firstContactsBySender: Array.from(store.firstContactsBySender.entries()),
           conversationsById: Array.from(store.conversationsById.entries()),
+          preKeyBundlesByUserId: Array.from((store.preKeyBundlesByUserId ?? new Map()).entries()),
         },
         relationalRepos ? () => relationalRepos.saveChatRelational(store) : null,
       );
+    },
+
+    loadConnectionSnapshot() {
+      const c = loadDomain("connections");
+      if (!c) return null;
+      return {
+        proposalsByKey: new Map(
+          (c.proposalsByKey ?? []).map(([k, v]) => [
+            k,
+            {
+              confirmedBy: Array.isArray(v?.confirmedBy) ? v.confirmedBy : [],
+              confirmExclusiveBy: Array.isArray(v?.confirmExclusiveBy) ? v.confirmExclusiveBy : [],
+            },
+          ]),
+        ),
+      };
+    },
+    saveConnectionSnapshot(store) {
+      return persistDomain("connections", {
+        proposalsByKey: Array.from((store.proposalsByKey ?? new Map()).entries()).map(([k, v]) => [
+          k,
+          {
+            confirmedBy: Array.from(v?.confirmedBy ?? []),
+            confirmExclusiveBy: Array.from(v?.confirmExclusiveBy ?? []),
+          },
+        ]),
+      });
+    },
+
+    loadRealtimeSnapshot() {
+      const r = loadDomain("realtime");
+      if (!r) return null;
+      return {
+        events: r.events ?? [],
+        seenEventIds: r.seenEventIds ?? [],
+        seq: Number(r.seq ?? 0),
+      };
+    },
+    saveRealtimeSnapshot(store) {
+      return persistDomain("realtime", {
+        events: (store.events ?? []).slice(-1000),
+        seenEventIds: Array.from(store.seenEventIds ?? []),
+        seq: Number(store.seq ?? 0),
+      });
     },
 
     loadSafetySnapshot() {
@@ -399,12 +449,16 @@ export function createPersistenceRepository({
       };
     },
     saveExperienceSnapshot(store) {
-      return persistDomain("experiences", {
-        proposalsById: Array.from(store.proposalsById.entries()),
-        celebrationsById: Array.from(store.celebrationsById.entries()),
-        giftsById: Array.from(store.giftsById.entries()),
-        sessionsById: Array.from((store.sessionsById ?? new Map()).entries()),
-      });
+      return persistDomain(
+        "experiences",
+        {
+          proposalsById: Array.from(store.proposalsById.entries()),
+          celebrationsById: Array.from(store.celebrationsById.entries()),
+          giftsById: Array.from(store.giftsById.entries()),
+          sessionsById: Array.from((store.sessionsById ?? new Map()).entries()),
+        },
+        relationalRepos ? () => relationalRepos.saveExperiencesRelational(store) : null,
+      );
     },
 
     loadFinanceSnapshot() {
@@ -439,12 +493,16 @@ export function createPersistenceRepository({
       };
     },
     saveFeaturesSnapshot(store) {
-      return persistDomain("features", {
-        promisesById: Array.from(store.promisesById.entries()),
-        habitsByUserId: Array.from(store.habitsByUserId.entries()),
-        achievementsByUserId: Array.from(store.achievementsByUserId.entries()),
-        settingsByUserId: Array.from(store.settingsByUserId.entries()),
-      });
+      return persistDomain(
+        "features",
+        {
+          promisesById: Array.from(store.promisesById.entries()),
+          habitsByUserId: Array.from(store.habitsByUserId.entries()),
+          achievementsByUserId: Array.from(store.achievementsByUserId.entries()),
+          settingsByUserId: Array.from(store.settingsByUserId.entries()),
+        },
+        relationalRepos ? () => relationalRepos.saveFeaturesRelational(store) : null,
+      );
     },
 
     loadMediaSnapshot() {
@@ -452,7 +510,11 @@ export function createPersistenceRepository({
       return m ? { objectsById: new Map(m.objectsById ?? []) } : null;
     },
     saveMediaSnapshot(store) {
-      return persistDomain("media", { objectsById: Array.from(store.objectsById.entries()) });
+      return persistDomain(
+        "media",
+        { objectsById: Array.from(store.objectsById.entries()) },
+        relationalRepos ? () => relationalRepos.saveMediaRelational(store) : null,
+      );
     },
 
     loadPlatformSnapshot() {
@@ -468,14 +530,18 @@ export function createPersistenceRepository({
       };
     },
     savePlatformSnapshot(store) {
-      return persistDomain("platform", {
-        devicesByUserId: Array.from(store.devicesByUserId.entries()),
-        dispatchedNotificationIds: Array.from(store.dispatchedNotificationIds),
-        subscriptionsByUserId: Array.from(store.subscriptionsByUserId.entries()),
-        purchaseTokensSeen: Array.from(store.purchaseTokensSeen),
-        purchaseHistoryByUserId: Array.from(store.purchaseHistoryByUserId.entries()),
-        locationByUserId: Array.from(store.locationByUserId.entries()),
-      });
+      return persistDomain(
+        "platform",
+        {
+          devicesByUserId: Array.from(store.devicesByUserId.entries()),
+          dispatchedNotificationIds: Array.from(store.dispatchedNotificationIds),
+          subscriptionsByUserId: Array.from(store.subscriptionsByUserId.entries()),
+          purchaseTokensSeen: Array.from(store.purchaseTokensSeen),
+          purchaseHistoryByUserId: Array.from(store.purchaseHistoryByUserId.entries()),
+          locationByUserId: Array.from(store.locationByUserId.entries()),
+        },
+        relationalRepos ? () => relationalRepos.savePlatformRelational(store) : null,
+      );
     },
 
     loadAdminSnapshot() {
@@ -492,15 +558,19 @@ export function createPersistenceRepository({
       };
     },
     saveAdminSnapshot(store) {
-      return persistDomain("admin", {
-        staffById: Array.from(store.staffById.entries()),
-        staffIdByEmail: Array.from(store.staffIdByEmail.entries()),
-        revokedStaffIds: Array.from(store.revokedStaffIds),
-        modNotesByCaseId: Array.from(store.modNotesByCaseId.entries()),
-        legalHoldCaseIds: Array.from(store.legalHoldCaseIds),
-        evidenceAccessLogs: store.evidenceAccessLogs,
-        chainedAuditLogs: store.chainedAuditLogs,
-      });
+      return persistDomain(
+        "admin",
+        {
+          staffById: Array.from(store.staffById.entries()),
+          staffIdByEmail: Array.from(store.staffIdByEmail.entries()),
+          revokedStaffIds: Array.from(store.revokedStaffIds),
+          modNotesByCaseId: Array.from(store.modNotesByCaseId.entries()),
+          legalHoldCaseIds: Array.from(store.legalHoldCaseIds),
+          evidenceAccessLogs: store.evidenceAccessLogs,
+          chainedAuditLogs: store.chainedAuditLogs,
+        },
+        relationalRepos ? () => relationalRepos.saveAdminRelational(store) : null,
+      );
     },
 
     loadDsarSnapshot() {
@@ -508,7 +578,11 @@ export function createPersistenceRepository({
       return d ? { requestsById: new Map(d.requestsById ?? []) } : null;
     },
     saveDsarSnapshot(store) {
-      return persistDomain("dsar", { requestsById: Array.from(store.requestsById.entries()) });
+      return persistDomain(
+        "dsar",
+        { requestsById: Array.from(store.requestsById.entries()) },
+        relationalRepos ? () => relationalRepos.saveDsarRelational(store) : null,
+      );
     },
   };
 }

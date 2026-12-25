@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -41,20 +42,56 @@ data class FeedPostUi(
 
 @Composable
 fun HomeFeedScreen(
-    stories: List<String> = listOf("Your Story", "Bengaluru Trek", "Indie Music", "Design Circle"),
-    posts: List<FeedPostUi> = listOf(
-        FeedPostUi("p1", "Aarav · Friends", "Weekend coffee & book swap in Indiranagar — anyone joining?", "Because you follow Book Clubs"),
-        FeedPostUi("p2", "Meera · Social Circle", "Holi colour walk photos from last spring!", "From your Communities"),
-    ),
+    stories: List<String> = emptyList(),
+    posts: List<FeedPostUi> = emptyList(),
     modifier: Modifier = Modifier,
     viewModel: FeedViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var composerText by remember { mutableStateOf("") }
     var audience by remember { mutableStateOf(SocialAudience.PUBLIC) }
+    var selectedStory by remember { mutableStateOf<String?>(null) }
+    var editingPostId by remember { mutableStateOf<String?>(null) }
+    var editingPostBody by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         viewModel.refresh()
+    }
+
+    if (editingPostId != null) {
+        AlertDialog(
+            onDismissRequest = { editingPostId = null },
+            title = { Text("Edit Post") },
+            text = {
+                PikTextField(
+                    value = editingPostBody,
+                    onValueChange = { editingPostBody = it },
+                    label = "Updated text",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        editingPostId?.let { id -> viewModel.editPost(id, editingPostBody) }
+                        editingPostId = null
+                    },
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingPostId = null }) { Text("Cancel") }
+            },
+        )
+    }
+
+    selectedStory?.let { story ->
+        AlertDialog(
+            onDismissRequest = { selectedStory = null },
+            title = { Text("Story Preview") },
+            text = { Text(story) },
+            confirmButton = {
+                TextButton(onClick = { selectedStory = null }) { Text("Close") }
+            },
+        )
     }
 
     PikStateContainer(state = uiState, onRetry = { viewModel.refresh() }, modifier = modifier) { data ->
@@ -66,13 +103,34 @@ fun HomeFeedScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Text("Stories", style = MaterialTheme.typography.titleMedium)
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(vertical = 8.dp),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    items(storyLabels) { label ->
-                        AssistChip(onClick = {}, label = { Text(label) })
+                    Text("Stories", style = MaterialTheme.typography.titleMedium)
+                    FilterChip(
+                        selected = data.showingSavedOnly,
+                        onClick = { viewModel.toggleSavedFilter() },
+                        label = { Text(if (data.showingSavedOnly) "Saved Posts" else "All Posts") },
+                    )
+                }
+                data.statusMessage?.let { status ->
+                    Text(status, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                }
+                if (storyLabels.isEmpty()) {
+                    Text(
+                        "No active stories yet. Share a 24-hour story from the + tab.",
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    )
+                } else {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(vertical = 8.dp),
+                    ) {
+                        items(storyLabels) { label ->
+                            AssistChip(onClick = { selectedStory = label }, label = { Text(label) })
+                        }
                     }
                 }
             }
@@ -118,6 +176,18 @@ fun HomeFeedScreen(
                                 }
                             }
                         }
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            TextButton(onClick = { viewModel.savePost(post.id) }) {
+                                Text(if (post.id in data.savedPostIds) "Saved" else "Save")
+                            }
+                            TextButton(
+                                onClick = {
+                                    editingPostId = post.id
+                                    editingPostBody = post.body
+                                },
+                            ) { Text("Edit") }
+                            TextButton(onClick = { viewModel.deletePost(post.id) }) { Text("Delete") }
+                        }
                         post.comments.forEach { c ->
                             Text("${c.authorId}: ${c.body}", style = MaterialTheme.typography.bodySmall)
                         }
@@ -137,12 +207,22 @@ fun HomeFeedScreen(
                         }
                     }
                 }
-            } else {
+            } else if (posts.isNotEmpty()) {
                 items(posts, key = { it.id }) { post ->
                     PikSurfaceCard {
                         Text(post.authorName, style = MaterialTheme.typography.titleSmall)
                         Text(post.body, style = MaterialTheme.typography.bodyMedium)
                         Text(post.whyThis, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            } else {
+                item {
+                    PikSurfaceCard {
+                        Text("No posts yet", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            "Share an update above or switch modes to see posts from your circle.",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
                     }
                 }
             }

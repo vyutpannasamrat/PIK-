@@ -7,6 +7,7 @@ const MIME_TO_EXT = Object.freeze({
   "image/png": "png",
   "image/webp": "webp",
   "video/mp4": "mp4",
+  "application/octet-stream": "enc",
 });
 
 const ALLOWED_PURPOSES = new Set([
@@ -51,6 +52,8 @@ export function createMediaService(
   const malwareScannerConfigured = Boolean(env.PIK_MALWARE_SCANNER_URL && env.PIK_MALWARE_SCANNER_KEY);
   const csamScannerConfigured = Boolean(env.PIK_CSAM_SCANNER_URL && env.PIK_CSAM_SCANNER_KEY);
   const objectStorageConfigured = Boolean(s3Storage?.isConfigured || (env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY));
+  const pendingReservedBytesByUser = new Map();
+  const TRUSTED_STAFF_ROLES = new Set(["ADMIN", "SUPER_ADMIN", "MODERATOR", "SAFETY_REVIEWER"]);
 
   function persist() {
     onPersist?.(store);
@@ -61,7 +64,7 @@ export function createMediaService(
   }
 
   function usedQuotaBytes(userId) {
-    let total = 0;
+    let total = pendingReservedBytesByUser.get(userId) ?? 0;
     for (const obj of store.objectsById.values()) {
       if (obj.ownerUserId === userId && obj.status !== "DELETED") {
         total += obj.sizeBytes;
@@ -87,8 +90,9 @@ export function createMediaService(
       if (!ALLOWED_PURPOSES.has(purpose)) {
         return errorResponse(400, "INVALID_MEDIA_PURPOSE", "Unsupported media purpose.", correlationId);
       }
-      if (!ALLOWED_MIMES.has(mimeType)) {
-        return errorResponse(400, "INVALID_MEDIA_TYPE", "Only JPEG, PNG, WebP, and MP4 are supported.", correlationId);
+      const isEncryptedChatAttachment = purpose === "CHAT_ATTACHMENT" && mimeType === "application/octet-stream";
+      if (!ALLOWED_MIMES.has(mimeType) && !isEncryptedChatAttachment) {
+        return errorResponse(400, "INVALID_MEDIA_TYPE", "Only JPEG, PNG, WebP, and MP4 are supported (octet-stream allowed for encrypted CHAT_ATTACHMENT only).", correlationId);
       }
       const size = Number(sizeBytes);
       if (!Number.isFinite(size) || size <= 0 || size > MAX_FILE_BYTES) {
@@ -116,48 +120,55 @@ export function createMediaService(
         }
       }
 
-      if (s3Storage?.isConfigured) {
-        try {
-          await s3Storage.ensureBucketExists();
-        } catch {
-          return errorResponse(503, "STORAGE_UNAVAILABLE", "Object storage bucket is unavailable.", correlationId);
+      pendingReservedBytesByUser.set(user.userId, (pendingReservedBytesByUser.get(user.userId) ?? 0) + size);
+      try {
+        if (s3Storage?.isConfigured) {
+          try {
+            await s3Storage.ensureBucketExists();
+          } catch {
+            return errorResponse(503, "STORAGE_UNAVAILABLE", "Object storage bucket is unavailable.", correlationId);
+          }
         }
-      }
 
-      const id = randomUUID();
-      const ext = MIME_TO_EXT[mimeType] ?? "bin";
-      const objectKey = `${purpose.toLowerCase()}/${user.userId}/${id}.${ext}`;
-      const expiresAtMs = nowMs + 5 * 60 * 1000;
-      const obj = {
-        id,
-        ownerUserId: user.userId,
-        purpose,
-        mimeType,
-        sizeBytes: size,
-        objectKey,
-        idempotencyKey,
-        visibility: visibility === "PUBLIC" ? "PUBLIC" : "PRIVATE",
-        allowedViewerIds: Array.isArray(allowedViewerIds) ? allowedViewerIds.map(String) : [],
-        status: "PENDING_UPLOAD",
-        metadataStripped: false,
-        thumbnailKey: null,
-        malwareScanStatus: malwareScannerConfigured ? "PENDING_SCAN" : "NOT_CONFIGURED",
-        csamScanStatus: csamScannerConfigured ? "PENDING_SCAN" : "NOT_CONFIGURED",
-        objectStorageConfigured,
-        createdAtMs: nowMs,
-      };
-      store.objectsById.set(id, obj);
-      persist();
-      return okResponse(
-        201,
-        {
-          mediaId: id,
-          uploadSignature: signAccessToken(id, user.userId, expiresAtMs),
-          expiresAtMs,
+        const id = randomUUID();
+        const ext = MIME_TO_EXT[mimeType] ?? "bin";
+        const objectKey = `${purpose.toLowerCase()}/${user.userId}/${id}.${ext}`;
+        const expiresAtMs = nowMs + 5 * 60 * 1000;
+        const obj = {
+          id,
+          ownerUserId: user.userId,
+          purpose,
+          mimeType,
+          sizeBytes: size,
+          objectKey,
+          idempotencyKey,
+          visibility: visibility === "PUBLIC" ? "PUBLIC" : "PRIVATE",
+          allowedViewerIds: Array.isArray(allowedViewerIds) ? allowedViewerIds.map(String) : [],
+          status: "PENDING_UPLOAD",
+          metadataStripped: false,
+          thumbnailKey: null,
+          malwareScanStatus: malwareScannerConfigured ? "PENDING_SCAN" : "NOT_CONFIGURED",
+          csamScanStatus: csamScannerConfigured ? "PENDING_SCAN" : "NOT_CONFIGURED",
           objectStorageConfigured,
-        },
-        correlationId,
-      );
+          createdAtMs: nowMs,
+        };
+        store.objectsById.set(id, obj);
+        persist();
+        return okResponse(
+          201,
+          {
+            mediaId: id,
+            uploadSignature: signAccessToken(id, user.userId, expiresAtMs),
+            expiresAtMs,
+            objectStorageConfigured,
+          },
+          correlationId,
+        );
+      } finally {
+        const remaining = (pendingReservedBytesByUser.get(user.userId) ?? size) - size;
+        if (remaining > 0) pendingReservedBytesByUser.set(user.userId, remaining);
+        else pendingReservedBytesByUser.delete(user.userId);
+      }
     },
 
     async handleUploadBytes(req, { correlationId, user }) {
@@ -186,8 +197,17 @@ export function createMediaService(
       if (bytes.length <= 0 || bytes.length > MAX_FILE_BYTES) {
         return errorResponse(400, "INVALID_MEDIA_SIZE", "Uploaded bytes must be between 1 byte and 25 MiB.", correlationId);
       }
+      if (usedQuotaBytes(user.userId) - obj.sizeBytes + bytes.length > USER_QUOTA_BYTES) {
+        return errorResponse(413, "STORAGE_QUOTA_EXCEEDED", "User media storage quota exceeded.", correlationId);
+      }
       const magicHex = bytes.subarray(0, 16).toString("hex");
-      if (!matchesDeclaredMagicBytes(obj.mimeType, magicHex)) {
+      const isEncryptedChatBlob = obj.purpose === "CHAT_ATTACHMENT" && obj.mimeType === "application/octet-stream";
+      if (isEncryptedChatBlob) {
+        // AES-256-GCM nonce (12 B) + tag (16 B) + >= 1 B ciphertext
+        if (bytes.length < 29) {
+          return errorResponse(400, "INVALID_ENCRYPTED_PAYLOAD", "Encrypted chat attachment is too short.", correlationId);
+        }
+      } else if (!matchesDeclaredMagicBytes(obj.mimeType, magicHex)) {
         obj.status = "REJECTED_MIME_MISMATCH";
         persist();
         return errorResponse(415, "MIME_MAGIC_MISMATCH", "Uploaded file signature does not match declared MIME type.", correlationId);
@@ -250,7 +270,7 @@ export function createMediaService(
         200,
         {
           mediaId: obj.id,
-          signedUrl: `/api/v1/media/blob/${obj.id}?uid=${encodeURIComponent(user.userId)}&exp=${expiresAtMs}&sig=${sig}`,
+          signedUrl: `/api/v1/media/blob?mediaId=${encodeURIComponent(obj.id)}&uid=${encodeURIComponent(user.userId)}&exp=${expiresAtMs}&sig=${sig}`,
           expiresAtMs,
           isPermanentPublicUrl: false,
           malwareScanStatus: obj.malwareScanStatus,
@@ -326,12 +346,14 @@ export function createMediaService(
       return okResponse(200, { deleted: true, mediaId }, correlationId);
     },
 
-    handleCleanupOrphans(req, { correlationId }) {
+    handleCleanupOrphans(req, { correlationId, user }) {
       const nowMs = req.nowMs ?? Date.now();
       const maxPendingAgeMs = 3600 * 1000;
+      const isStaff = TRUSTED_STAFF_ROLES.has(user?.role) && user?.claims?.staff_verified === true;
       let cleaned = 0;
       for (const [id, obj] of store.objectsById.entries()) {
-        if (obj.status === "PENDING_UPLOAD" && nowMs - obj.createdAtMs > maxPendingAgeMs) {
+        const permitted = isStaff || obj.ownerUserId === user?.userId;
+        if (permitted && obj.status === "PENDING_UPLOAD" && nowMs - obj.createdAtMs > maxPendingAgeMs) {
           store.objectsById.delete(id);
           cleaned += 1;
         }

@@ -68,6 +68,37 @@ export function createSafetyService(store = createSafetyStore(), { onPersist } =
   return {
     isBlockedBetween,
 
+    recordBlock(blockerId, targetUserId, nowMs = Date.now()) {
+      const list = store.blocksByUserId.get(blockerId) ?? [];
+      if (!list.includes(targetUserId)) list.push(targetUserId);
+      store.blocksByUserId.set(blockerId, list);
+      recordAudit(blockerId, "BLOCK_USER_SYNCED", targetUserId, {}, nowMs);
+      persist();
+      return list;
+    },
+
+    recordReport({ reporterUserId, targetUserId, targetContentId = null, category, description = "" }, nowMs = Date.now()) {
+      const modCase = {
+        id: randomUUID(),
+        reporterUserId,
+        targetUserId,
+        targetContentId,
+        category,
+        description: String(description).trim(),
+        evidenceRefs: [],
+        status: "OPEN",
+        assignedReviewerId: null,
+        decision: null,
+        escalationLevel: 0,
+        createdAt: new Date(nowMs).toISOString(),
+        updatedAt: new Date(nowMs).toISOString(),
+      };
+      store.casesById.set(modCase.id, modCase);
+      recordAudit(reporterUserId, "REPORT_CREATED_SYNCED", modCase.id, { targetUserId, category }, nowMs);
+      persist();
+      return modCase;
+    },
+
     handleBlockUser(req, { correlationId, user }) {
       const targetUserId = String(req.body?.targetUserId ?? "");
       if (!targetUserId || targetUserId === user.userId) {

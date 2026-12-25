@@ -30,9 +30,13 @@ class PromisesViewModel @Inject constructor(
 
     fun loadPromises() {
         viewModelScope.launch {
-            growthRepository.listPromises().onSuccess { list ->
-                _uiState.value = PikUiState.Success(current().copy(promises = list))
-            }
+            growthRepository.listPromises()
+                .onSuccess { list ->
+                    _uiState.value = PikUiState.Success(current().copy(promises = list, statusMessage = null))
+                }
+                .onFailure { err ->
+                    _uiState.value = PikUiState.Error(err.message ?: "Unable to load promises. Please retry.")
+                }
         }
     }
 
@@ -48,8 +52,10 @@ class PromisesViewModel @Inject constructor(
                             statusMessage = "Promise saved (${created.userTimezone})",
                         ),
                     )
-                }.onFailure {
-                    _uiState.value = PikUiState.Error("Failed to save promise.")
+                }.onFailure { err ->
+                    _uiState.value = PikUiState.Success(
+                        prev.copy(statusMessage = err.message ?: "Failed to save promise."),
+                    )
                 }
         }
     }
@@ -57,14 +63,20 @@ class PromisesViewModel @Inject constructor(
     fun completePromise(promiseId: String) {
         val prev = current()
         viewModelScope.launch {
-            growthRepository.respondPromise(promiseId, "COMPLETE").onSuccess { updated ->
-                _uiState.value = PikUiState.Success(
-                    prev.copy(
-                        promises = prev.promises.map { if (it.id == updated.id) updated else it },
-                        statusMessage = "Promise marked completed",
-                    ),
-                )
-            }
+            growthRepository.respondPromise(promiseId, "COMPLETE")
+                .onSuccess { updated ->
+                    _uiState.value = PikUiState.Success(
+                        prev.copy(
+                            promises = prev.promises.map { if (it.id == updated.id) updated else it },
+                            statusMessage = "Promise marked completed",
+                        ),
+                    )
+                }
+                .onFailure { err ->
+                    _uiState.value = PikUiState.Success(
+                        prev.copy(statusMessage = err.message ?: "Failed to update promise."),
+                    )
+                }
         }
     }
 }

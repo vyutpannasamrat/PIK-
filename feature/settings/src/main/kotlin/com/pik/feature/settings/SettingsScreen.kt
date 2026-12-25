@@ -29,6 +29,7 @@ import com.pik.core.designsystem.PikPrimaryButton
 import com.pik.core.designsystem.PikSecondaryButton
 import com.pik.core.designsystem.PikStateContainer
 import com.pik.core.designsystem.PikSurfaceCard
+import com.pik.core.notifications.OemBatteryExemptionHelper
 import com.pik.core.security.SecureScreenFlag
 
 @Composable
@@ -38,7 +39,12 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val activity = LocalContext.current as? Activity
+    val context = LocalContext.current
+    val activity = context as? Activity
+    val isAggressiveOem = remember { OemBatteryExemptionHelper.isAggressiveOem() }
+    var ignoringBatteryOpt by remember {
+        mutableStateOf(OemBatteryExemptionHelper.isIgnoringBatteryOptimizations(context))
+    }
     var secureScreenEnabled by remember {
         mutableStateOf(activity?.let { SecureScreenFlag.isEnabled(it) } ?: true)
     }
@@ -115,6 +121,38 @@ fun SettingsScreen(
                     Text("Reduce motion")
                     Switch(checked = s.accessibility.reduceMotion, onCheckedChange = { viewModel.updateSettings(s.copy(accessibility = s.accessibility.copy(reduceMotion = it))) })
                 }
+            }
+
+            PikSurfaceCard {
+                Text("Push Delivery Reliability (India OEMs)", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    if (isAggressiveOem) {
+                        "Your device may pause background notifications (MIUI/ColorOS/OxygenOS/FuntouchOS). Exempt Pik from battery restrictions to avoid missed messages."
+                    } else if (ignoringBatteryOpt) {
+                        "Battery optimization is disabled for Pik — timely notifications are enabled."
+                    } else {
+                        "If notifications arrive late, allow unrestricted background battery usage for Pik."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                PikSecondaryButton(
+                    text = if (ignoringBatteryOpt) "Open App Battery Settings" else "Allow Reliable Notifications",
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                OemBatteryExemptionHelper.buildBatteryExemptionIntent(context.packageName),
+                            )
+                        }.onFailure {
+                            runCatching {
+                                context.startActivity(
+                                    OemBatteryExemptionHelper.buildAppDetailsFallbackIntent(context.packageName),
+                                )
+                            }
+                        }
+                        ignoringBatteryOpt = OemBatteryExemptionHelper.isIgnoringBatteryOptimizations(context)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
 
             PikPrimaryButton(

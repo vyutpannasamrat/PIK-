@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.pik.core.designsystem.PikUiState
 import com.pik.domain.auth.AuthRepository
 import com.pik.domain.auth.VerificationOutcome
+import com.pik.domain.discovery.ConnectionMode
+import com.pik.domain.eligibility.EligibilityRepository
 import com.pik.domain.profile.VerificationState
 import com.pik.domain.profile.VerificationStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -22,11 +24,13 @@ data class VerificationUiData(
     ),
     val providerConfigured: Boolean = false,
     val notice: String? = null,
+    val datingEligibilityLabel: String? = null,
 )
 
 @HiltViewModel
 class VerificationViewModel @Inject constructor(
     private val authRepository: AuthRepository,
+    private val eligibilityRepository: EligibilityRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<PikUiState<VerificationUiData>>(
@@ -36,19 +40,30 @@ class VerificationViewModel @Inject constructor(
 
     fun refreshStatus() {
         viewModelScope.launch {
-            authRepository.getVerificationStatus().onSuccess { snap ->
-                _uiState.value = PikUiState.Success(
-                    VerificationUiData(
-                        state = VerificationState(
-                            age18PlusStatus = mapOutcome(snap.verificationOutcome),
-                            identityStatus = VerificationStatus.UNVERIFIED,
-                            photoStatus = VerificationStatus.UNVERIFIED,
+            val eligibilityRes = eligibilityRepository
+                .evaluateServerEligibility("DISCOVERY_DATING", ConnectionMode.DATING)
+            val eligibilityNote = eligibilityRes
+                .getOrNull()
+                ?.let { d -> if (d.allowed) "ELIGIBLE" else "LOCKED (${d.reasonCode})" }
+                ?: "UNAVAILABLE"
+            authRepository.getVerificationStatus()
+                .onSuccess { snap ->
+                    _uiState.value = PikUiState.Success(
+                        VerificationUiData(
+                            state = VerificationState(
+                                age18PlusStatus = mapOutcome(snap.verificationOutcome),
+                                identityStatus = VerificationStatus.UNVERIFIED,
+                                photoStatus = VerificationStatus.UNVERIFIED,
+                            ),
+                            providerConfigured = snap.providerConfigured,
+                            notice = snap.notice ?: snap.failureReason,
+                            datingEligibilityLabel = eligibilityNote,
                         ),
-                        providerConfigured = snap.providerConfigured,
-                        notice = snap.notice ?: snap.failureReason,
-                    ),
-                )
-            }
+                    )
+                }
+                .onFailure { err ->
+                    _uiState.value = PikUiState.Error(err.message ?: "Unable to refresh verification status.")
+                }
         }
     }
 

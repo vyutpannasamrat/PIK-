@@ -30,9 +30,13 @@ class SelfCareViewModel @Inject constructor(
 
     fun loadHabits() {
         viewModelScope.launch {
-            growthRepository.listSelfCareAndAchievements().onSuccess { bundle ->
-                _uiState.value = PikUiState.Success(current().copy(habits = bundle.habits))
-            }
+            growthRepository.listSelfCareAndAchievements()
+                .onSuccess { bundle ->
+                    _uiState.value = PikUiState.Success(current().copy(habits = bundle.habits, statusMessage = null))
+                }
+                .onFailure { err ->
+                    _uiState.value = PikUiState.Error(err.message ?: "Unable to load habits. Please retry.")
+                }
         }
     }
 
@@ -40,16 +44,20 @@ class SelfCareViewModel @Inject constructor(
         if (title.isBlank()) return
         val prev = current()
         viewModelScope.launch {
-            growthRepository.logSelfCareHabit(title.trim()).onSuccess { bundle ->
-                _uiState.value = PikUiState.Success(
-                    prev.copy(
-                        habits = bundle.habits,
-                        statusMessage = "Logged calm check-in without streak pressure",
-                    ),
-                )
-            }.onFailure {
-                _uiState.value = PikUiState.Error("Failed to log habit.")
-            }
+            growthRepository.logSelfCareHabit(title.trim())
+                .onSuccess { bundle ->
+                    _uiState.value = PikUiState.Success(
+                        prev.copy(
+                            habits = bundle.habits,
+                            statusMessage = "Logged calm check-in without streak pressure",
+                        ),
+                    )
+                }
+                .onFailure { err ->
+                    _uiState.value = PikUiState.Success(
+                        prev.copy(statusMessage = err.message ?: "Failed to log habit. Please retry."),
+                    )
+                }
         }
     }
 }

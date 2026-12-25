@@ -5,11 +5,25 @@ import com.pik.domain.questionnaire.QuestionItem
 import com.pik.domain.questionnaire.QuestionResponse
 
 /**
- * Non-repeating adaptive questionnaire selector (F-06 / PIK-QST-001).
+ * Non-repeating adaptive questionnaire selector implementing MOD-0001:
+ *   Q_i = alpha * I_i + beta * R_i + gamma * U_i - delta * F_i - lambda * S_i
  * Never repeats already-answered or skipped questions in the active session
  * and keeps the 4 profile metrics strictly separate.
  */
-class AdaptiveQuestionnaireEngine {
+class AdaptiveQuestionnaireEngine(
+    private val alpha: Double = 1.0,
+    private val beta: Double = 0.8,
+    private val gamma: Double = 0.6,
+    private val delta: Double = 0.7,
+    private val lambda: Double = 0.9,
+) {
+
+    fun scoreQuestion(item: QuestionItem): Double =
+        (alpha * item.informationValue) +
+            (beta * item.relevance) +
+            (gamma * item.uncertaintyGain) -
+            (delta * item.fatigueCost) -
+            (lambda * item.sensitivityCost)
 
     fun selectNextQuestion(
         questionBank: List<QuestionItem>,
@@ -20,11 +34,12 @@ class AdaptiveQuestionnaireEngine {
         val unseen = questionBank.filterNot { it.id in seenIds }
         if (unseen.isEmpty()) return null
 
-        return if (preferredCategory != null) {
-            unseen.firstOrNull { it.category == preferredCategory } ?: unseen.first()
+        val pool = if (preferredCategory != null) {
+            unseen.filter { it.category == preferredCategory }.ifEmpty { unseen }
         } else {
-            unseen.first()
+            unseen
         }
+        return pool.maxByOrNull { scoreQuestion(it) }
     }
 
     fun computeMetrics(

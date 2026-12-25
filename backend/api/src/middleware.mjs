@@ -111,25 +111,7 @@ const MUTATING_HTTP_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
  * rate limiting, and header-level Idempotency-Key deduplication on mutations.
  */
 export function withZeroTrustGuard(handler, { rateLimiter, jwtSecret, idempotencyStore = defaultIdempotencyStore } = {}) {
-  return (req) => {
-    const correlationId = req.headers?.["x-correlation-id"] || randomUUID();
-    let user = null;
-
-    if (jwtSecret) {
-      const authHeader = req.headers?.authorization || req.headers?.Authorization || "";
-      const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
-      user = verifySupabaseHs256Jwt(token, jwtSecret, req.nowSec);
-    } else {
-      user = req.authUser;
-    }
-
-    if (!user?.userId) {
-      return errorResponse(401, "UNAUTHORIZED", "Authentication required.", correlationId);
-    }
-    if (rateLimiter && !rateLimiter.allow(user.userId, req.nowMs)) {
-      return errorResponse(429, "RATE_LIMITED", "Too many requests.", correlationId);
-    }
-
+  function runGuarded(req, correlationId, user) {
     const method = String(req.method ?? "GET").toUpperCase();
     const idemKey = req.headers?.["idempotency-key"] || req.headers?.["Idempotency-Key"];
     if (idemKey && MUTATING_HTTP_METHODS.has(method)) {
@@ -157,5 +139,36 @@ export function withZeroTrustGuard(handler, { rateLimiter, jwtSecret, idempotenc
     }
 
     return handler(req, { correlationId, user });
+  }
+
+  return (req) => {
+    const correlationId = req.headers?.["x-correlation-id"] || randomUUID();
+    let user = null;
+
+    if (jwtSecret) {
+      const authHeader = req.headers?.authorization || req.headers?.Authorization || "";
+      const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+      user = verifySupabaseHs256Jwt(token, jwtSecret, req.nowSec);
+    } else {
+      user = req.authUser;
+    }
+
+    if (!user?.userId) {
+      return errorResponse(401, "UNAUTHORIZED", "Authentication required.", correlationId);
+    }
+    if (rateLimiter) {
+      const allowed = rateLimiter.allow(user.userId, req.nowMs);
+      if (allowed && typeof allowed.then === "function") {
+        return allowed.then((ok) => {
+          if (!ok) return errorResponse(429, "RATE_LIMITED", "Too many requests.", correlationId);
+          return runGuarded(req, correlationId, user);
+        });
+      }
+      if (!allowed) {
+        return errorResponse(429, "RATE_LIMITED", "Too many requests.", correlationId);
+      }
+    }
+
+    return runGuarded(req, correlationId, user);
   };
 }

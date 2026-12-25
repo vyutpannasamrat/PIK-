@@ -213,6 +213,12 @@ export function createFinanceService(store = createFinanceStore(), { onPersist }
       const connectionId = req.query?.connectionId;
       if (!connectionId) return errorResponse(400, "VALIDATION_ERROR", "connectionId is required.", correlationId);
       const { netMinor, list } = computeNetForUser(connectionId, user.userId);
+      const isParticipant = list.some(
+        (e) => e.payerId === user.userId || e.shares.some((s) => s.participantId === user.userId),
+      );
+      if (list.length > 0 && !isParticipant) {
+        return errorResponse(403, "FORBIDDEN", "Not a participant in this connection ledger.", correlationId);
+      }
       return okResponse(
         200,
         {
@@ -234,6 +240,12 @@ export function createFinanceService(store = createFinanceStore(), { onPersist }
       const { connectionId } = req.body ?? {};
       if (!connectionId) return errorResponse(400, "VALIDATION_ERROR", "connectionId is required.", correlationId);
       const { netMinor, list } = computeNetForUser(connectionId, user.userId);
+      const isParticipant = list.some(
+        (e) => e.payerId === user.userId || e.shares.some((s) => s.participantId === user.userId),
+      );
+      if (list.length > 0 && !isParticipant) {
+        return errorResponse(403, "FORBIDDEN", "Not a participant in this connection ledger.", correlationId);
+      }
       const nowIso = new Date(req.nowMs ?? Date.now()).toISOString();
       for (const exp of list) {
         if (!exp.mutualAgreementConfirmed) continue;

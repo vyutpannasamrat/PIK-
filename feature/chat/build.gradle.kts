@@ -9,5 +9,6 @@ android {
 dependencies {
     implementation(projects.core.database)
     implementation(projects.core.security)
+    implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.work.runtime.ktx)
 }

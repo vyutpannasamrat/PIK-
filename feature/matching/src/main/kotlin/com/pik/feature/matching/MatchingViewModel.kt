@@ -48,19 +48,32 @@ class MatchingViewModel @Inject constructor(
         }
     }
 
+    private fun current(): MatchingUiData =
+        (_uiState.value as? PikUiState.Success)?.data ?: MatchingUiData()
+
     fun respond(requestId: String, accept: Boolean) {
+        val prev = current()
         viewModelScope.launch {
-            matchingRepository.respondToRequest(requestId, accept).onSuccess {
-                refresh()
-            }
+            matchingRepository.respondToRequest(requestId, accept)
+                .onSuccess { refresh() }
+                .onFailure { err ->
+                    _uiState.value = PikUiState.Success(
+                        prev.copy(statusMessage = err.message ?: "Unable to respond to request. Please retry."),
+                    )
+                }
         }
     }
 
     fun cancel(requestId: String) {
+        val prev = current()
         viewModelScope.launch {
-            matchingRepository.cancelRequest(requestId).onSuccess {
-                refresh()
-            }
+            matchingRepository.cancelRequest(requestId)
+                .onSuccess { refresh() }
+                .onFailure { err ->
+                    _uiState.value = PikUiState.Success(
+                        prev.copy(statusMessage = err.message ?: "Unable to cancel request. Please retry."),
+                    )
+                }
         }
     }
 }

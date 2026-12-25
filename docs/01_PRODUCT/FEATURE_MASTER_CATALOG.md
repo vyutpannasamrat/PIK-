@@ -6,14 +6,14 @@ Status Legend: `NOT_STARTED` | `IN_PROGRESS` | `BLOCKED` | `IMPLEMENTED_UNVERIFI
 
 | ID | Priority | Feature | Status | Key Implementation & Verification |
 | :--- | :--- | :--- | :--- | :--- |
-| **F-01** | P0 | Modular Android Repo & Gradle Version Catalog | `IMPLEMENTED_UNVERIFIED` | 35 Gradle modules (`app/`, `core/*`, `feature/*`, `domain/`, `data/`, `build-logic/`); CI configured |
-| **F-02** | P0 | Authentication & Session Management | `IMPLEMENTED_UNVERIFIED` | `AuthViewModel`, `SecureTokenStore`, `BiometricPromptAuthenticator`, 6-digit OTP UI; live OTP/Passkey `BLOCKED` |
-| **F-03** | P0 | Core PostgreSQL Schema, Migrations & RLS | `IMPLEMENTED_UNVERIFIED` | `0001`–`0008` SQL migrations + rollbacks, `PikDatabase` + `MIGRATION_1_2`; live Postgres execution pending |
+| **F-01** | P0 | Modular Android Repo & Gradle Version Catalog | `VERIFIED` | `34` included Gradle modules + `build-logic` (`35` projects); CI configured |
+| **F-02** | P0 | Authentication & Session Management | `IMPLEMENTED_UNVERIFIED` | `AuthViewModel`, `DefaultAuthRepository` (incl. `revokeSession`/`revokeAllOtherSessions`), `SecureTokenStore`, `BiometricPromptAuthenticator`; live SMS OTP/Passkey `BLOCKED` (`college_pilot` deferred) |
+| **F-03** | P0 | Core PostgreSQL Schema, Migrations & RLS | `IMPLEMENTED_UNVERIFIED` | `0001`–`0012` SQL migrations + rollbacks (100% RLS), `pg_repositories.mjs` (14/14 domains), `PikDatabase` v4 (`MIGRATION_1_2`→`3_4`); live Supabase DB migration pending |
 | **F-04** | P0 | Pik Design System (`core-designsystem`) | `IMPLEMENTED_UNVERIFIED` | `PikTheme`, `PikUiState`, `PikRoute` (6 tabs + deep links), `MainViewModel` (`SavedStateHandle`) |
 | **F-05** | P1 | Profile & 18+ / Identity / Photo Verification | `IMPLEMENTED_UNVERIFIED` | `AgeGateEvaluator`, `VerificationProvider`; live DigiLocker/Yoti/Veriff vendor `BLOCKED` (`GAP-002`) |
 | **F-06** | P1 | Adaptive Questionnaire Engine | `IMPLEMENTED_UNVERIFIED` | `AdaptiveQuestionnaireEngine` ($Q_i$ non-repeat, 4 separate metrics) + unit test |
 | **F-07** | P1 | 3-Mode Discovery & Compatibility Matching | `IMPLEMENTED_UNVERIFIED` | `DiscoveryPolicyFilter`, `MutualMatchEvaluator`, `discovery.mjs` (`VERIFIED` in Node) |
-| **F-08** | P1 | Real-Time Messaging Engine (E2EE) | `IMPLEMENTED_UNVERIFIED` | `ChatMessageStateMachine`, `decryptedBody` `@Transient`, `chat.mjs` (`VERIFIED` in Node); `libsignal-android` live wiring `BLOCKED` |
+| **F-08** | P1 | Real-Time Messaging Engine (E2EE) | `IMPLEMENTED_UNVERIFIED` | `DefaultE2eeCipher` (non-AGPLv3 EC P-256 + ECDSA + ECDH + HKDF-SHA256 + AES-256-GCM, `ADR-038`), `DefaultChatRepository` (peer-excluding self, server reactions, delete, on-device search), `chat.mjs` (`VERIFIED` in Node); formal crypto audit & live device test pending |
 | **F-09** | P2 | Social Feed, Stories & Media Pipeline | `IMPLEMENTED_UNVERIFIED` | `SocialCirclePrivacyGuard`, `StoryExpirationEvaluator`, `ExifMetadataStripper`, `AttachmentUploadWorker` |
 | **F-10** | P2 | Audio & Video Calls (WebRTC) | `IMPLEMENTED_UNVERIFIED` | `CallSignallingClient` contract; live STUN/TURN/SFU credentials `BLOCKED` |
 | **F-11** | P2 | Connection Portal & Rank State Machine | `IMPLEMENTED_UNVERIFIED` | `ConnectionRankStateMachine` (18 ranks, mutual confirm, breakup archive), `connection.mjs` (`VERIFIED` in Node) |

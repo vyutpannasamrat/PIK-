@@ -14,6 +14,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -46,5 +47,26 @@ class SettingsViewModelTest {
         vm.exportData()
         advanceUntilIdle()
         assertEquals("Exported for u1", (vm.uiState.value as PikUiState.Success).data.exportStatus)
+    }
+
+    @Test
+    fun `loadSettings and mutation failures surface honest errors without wiping state`() = runTest {
+        coEvery { repo.getSettings() } returns Result.failure(IllegalStateException("Network down"))
+        val vm = SettingsViewModel(repo)
+        vm.loadSettings()
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value is PikUiState.Error)
+
+        val initial = AccountSettings(notificationMode = "QUIET")
+        coEvery { repo.getSettings() } returns Result.success(initial)
+        vm.loadSettings()
+        advanceUntilIdle()
+
+        coEvery { repo.updateSettings(any()) } returns Result.failure(IllegalStateException("503 unavailable"))
+        vm.updateSettings(AccountSettings(notificationMode = "OFF"))
+        advanceUntilIdle()
+        val afterFail = (vm.uiState.value as PikUiState.Success).data
+        assertEquals("QUIET", afterFail.settings.notificationMode)
+        assertTrue(afterFail.statusMessage!!.contains("503"))
     }
 }

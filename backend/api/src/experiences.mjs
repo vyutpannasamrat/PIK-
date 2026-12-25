@@ -172,6 +172,28 @@ export function createExperienceService(store = createExperienceStore(), { onPer
       return okResponse(200, { celebrations }, correlationId);
     },
 
+    // MOD-0008: Jaccard preference overlap strictly on celebrationPreferences; never uses personalBelief.
+    handleComputeCelebrationOverlap(req, { correlationId }) {
+      const { prefsA = [], prefsB = [] } = req.body ?? {};
+      if (!Array.isArray(prefsA) || !Array.isArray(prefsB)) {
+        return errorResponse(400, "VALIDATION_ERROR", "prefsA and prefsB must be string arrays.", correlationId);
+      }
+      const overlap = computeCelebrationOverlap(
+        prefsA.map((s) => String(s).trim().toLowerCase()).filter(Boolean),
+        prefsB.map((s) => String(s).trim().toLowerCase()).filter(Boolean),
+      );
+      return okResponse(
+        200,
+        {
+          overlapScore: overlap,
+          modelId: "MOD-0008",
+          personalBeliefUsed: false,
+          disclaimer: "Computed strictly from opt-in celebration preferences; religious belief is never inferred or ranked.",
+        },
+        correlationId,
+      );
+    },
+
     handleRecordGift(req, { correlationId, user }) {
       const { recipientUserId, occasion = "BIRTHDAY", title, note = "", isPrivate = true } = req.body ?? {};
       if (!recipientUserId || !String(title ?? "").trim()) {

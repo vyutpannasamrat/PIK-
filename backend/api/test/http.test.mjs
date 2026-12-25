@@ -177,3 +177,124 @@ test("withZeroTrustGuard deduplicates POST mutations by Idempotency-Key header",
   assert.equal(second.body.data.created, 1);
   assert.equal(second.headers["X-Idempotency-Replayed"], "true");
 });
+
+test("withZeroTrustGuard awaits async RedisRestRateLimiter and enforces 429 on limit", async () => {
+  const { withZeroTrustGuard, okResponse } = await import("../src/middleware.mjs");
+  let count = 0;
+  const asyncLimiter = {
+    async allow() {
+      count += 1;
+      return count <= 1;
+    },
+  };
+  const guarded = withZeroTrustGuard(
+    (_req, { correlationId }) => okResponse(200, { ok: true }, correlationId),
+    { rateLimiter: asyncLimiter },
+  );
+  const first = await guarded({ method: "GET", path: "/x", authUser: { userId: "u-async" } });
+  const second = await guarded({ method: "GET", path: "/x", authUser: { userId: "u-async" } });
+  assert.equal(first.status, 200);
+  assert.equal(second.status, 429);
+});
+
+test("MOD-0008 POST /api/v1/celebrations/overlap ignores personalBelief and POST /api/v1/promises persists", async () => {
+  const jwtSecret = "mod8-test-secret";
+  const dataDir = mkdtempSync(join(tmpdir(), "pik-mod8-test-"));
+  try {
+    const repository = createPersistenceRepository({ env: {}, dataDir });
+    const server = createPikHttpServer({ jwtSecret, repository });
+    await server.ready();
+    const token = signJwt(
+      { sub: "u-mod8", role: "authenticated", exp: Math.floor(Date.now() / 1000) + 3600, app_metadata: { age_18_plus: true } },
+      jwtSecret,
+    );
+    const overlap = await invokeHttp(server, {
+      method: "POST",
+      url: "/api/v1/celebrations/overlap",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: { prefsA: ["music", "lights"], prefsB: ["lights", "food"], personalBelief: "ignored" },
+    });
+    assert.equal(overlap.status, 200);
+    assert.equal(overlap.json.data.modelId, "MOD-0008");
+    assert.equal(overlap.json.data.personalBeliefUsed, false);
+    assert.equal(overlap.json.data.overlapScore, 0.3333);
+
+    const created = await invokeHttp(server, {
+      method: "POST",
+      url: "/api/v1/promises",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: { title: "Sunday Call", recurrenceRule: "WEEKLY" },
+    });
+    assert.equal(created.status, 201);
+    const listed = await invokeHttp(server, {
+      method: "GET",
+      url: "/api/v1/promises",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.equal(listed.status, 200);
+    assert.equal(listed.json.data.promises.some((p) => p.title === "Sunday Call"), true);
+  } finally {
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test("POST /api/v1/admin/outbox/drain enforces RBAC, drains idempotently, and server.shutdown flushes cleanly", async () => {
+  const jwtSecret = "outbox-admin-secret-32bytes!!!!!";
+  const dataDir = mkdtempSync(join(tmpdir(), "pik-outbox-http-"));
+  try {
+    const repository = createPersistenceRepository({ env: {}, dataDir });
+    const server = createPikHttpServer({ jwtSecret, repository });
+    await server.ready();
+    server.adminOps.provisionStaff({
+      email: "ops@pik.in",
+      displayName: "Ops Admin",
+      role: "OPS_ADMIN",
+      password: "OpsPassword123!",
+    });
+    server.enqueueOutboxEvent({ eventType: "TEST_DOMAIN_EVENT", payload: { ok: true } });
+
+    const userToken = signJwt(
+      { sub: "u-regular", role: "authenticated", exp: Math.floor(Date.now() / 1000) + 3600 },
+      jwtSecret,
+    );
+    const denied = await invokeHttp(server, {
+      method: "POST",
+      url: "/api/v1/admin/outbox/drain",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${userToken}` },
+      body: {},
+    });
+    assert.equal(denied.status, 403);
+
+    const staffLogin = await invokeHttp(server, {
+      method: "POST",
+      url: "/api/v1/admin/auth/login",
+      headers: { "Content-Type": "application/json" },
+      body: { email: "ops@pik.in", password: "OpsPassword123!" },
+    });
+    assert.equal(staffLogin.status, 200);
+    const staffToken = staffLogin.json.data.accessToken;
+
+    const drained = await invokeHttp(server, {
+      method: "POST",
+      url: "/api/v1/admin/outbox/drain",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${staffToken}` },
+      body: { batchSize: 10 },
+    });
+    assert.equal(drained.status, 200);
+    assert.equal(drained.json.data.published, 1);
+    assert.equal(drained.json.data.remainingPending, 0);
+
+    const drainedAgain = await invokeHttp(server, {
+      method: "POST",
+      url: "/api/v1/admin/outbox/drain",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${staffToken}` },
+      body: { batchSize: 10 },
+    });
+    assert.equal(drainedAgain.status, 200);
+    assert.equal(drainedAgain.json.data.published, 0);
+
+    await server.shutdown(2000);
+  } finally {
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});

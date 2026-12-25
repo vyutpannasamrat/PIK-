@@ -61,6 +61,10 @@ data class GroupPost(
 interface SocialRepository {
     suspend fun getFeed(mode: ConnectionMode): Result<List<FeedPost>>
     suspend fun createPost(body: String, audience: SocialAudience, mode: ConnectionMode): Result<FeedPost>
+    suspend fun editPost(postId: String, body: String, audience: SocialAudience? = null): Result<FeedPost>
+    suspend fun deletePost(postId: String): Result<Unit>
+    suspend fun savePost(postId: String): Result<List<String>>
+    suspend fun listSavedPosts(): Result<List<FeedPost>>
     suspend fun reactToPost(postId: String, reaction: PrimaryReaction): Result<FeedPost>
     suspend fun addComment(postId: String, body: String): Result<PostComment>
     suspend fun listStories(): Result<List<SocialStory>>

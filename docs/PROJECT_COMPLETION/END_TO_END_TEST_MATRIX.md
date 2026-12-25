@@ -1,0 +1,31 @@
+# PIK — End-to-End User Journey Test Matrix
+
+- **Audit Date**: 2026-12-23
+- **Honest Verification Rule**: A mocked/unit test does NOT prove live infrastructure or physical-device behaviour. Every cell lists its actual verified state.
+
+---
+
+| Pillar / Journey | Sub-flow | Android Unit | Node HTTP E2E | PG Mock (Relational) | Live PG / Supabase | Device / Emulator | Overall |
+|---|---|---|---|---|---|---|---|
+| **Account & Identity** | Register (18+ gate), Login, Logout | Unit (`DefaultAuthRepositoryTest`) | PASS (`auth_onboarding.test.mjs`) | PASS (`relational_pg_repositories.test.mjs`) | SKIP (`DATABASE_URL` unset) | Pending (no `adb` device) | PARTIAL (verified off-device) |
+| **Account & Identity** | Session restore, Refresh rotation, Revoke other sessions | PASS (`DefaultAuthRepositoryTest`) | PASS (`auth_onboarding.test.mjs`) | PASS | SKIP | Pending | PARTIAL (verified off-device) |
+| **Account & Identity** | Password recovery & Verification status (no fake KYC) | PASS (`VerificationViewModel`) | PASS (`college_pilot.test.mjs`, `auth_onboarding.test.mjs`) | PASS | SKIP | Pending | PARTIAL (`SMS`/`KYC` deferred) |
+| **Account & Identity** | Account deletion (DSAR multi-store cascade + restart persistence) | Wired (`SettingsScreen → CONSENT_CENTRE`) | PASS (`dsar_privacy.test.mjs`, `cross_feature_integration.test.mjs`) | PASS | SKIP | Pending | PARTIAL (verified off-device) |
+| **Discover** | 3-mode isolation (`Friends`/`Dating`/`Casual`), filters, pagination, empty states | Unit (`:feature:discovery`) | PASS (`discovery_matching.test.mjs`) | PASS | SKIP | Pending | PARTIAL (verified off-device) |
+| **Discover** | Server-side consent override & block exclusion | Unit | PASS (`cross_feature_integration.test.mjs`) | PASS | SKIP | Pending | PASS (server) / Pending device |
+| **Connect** | Send, receive, accept, reject, cancel, duplicate prevention | Unit (`:feature:matching`) | PASS (`discovery_matching.test.mjs`, `core_connection_ecosystem_e2e.test.mjs`) | PASS | SKIP | Pending | PARTIAL (verified off-device) |
+| **Connect** | Mutual rank transition (`bothConfirmed` spoof rejected) & block guard | Unit (`ConnectionPortalScreen`) | PASS (`security_idor_hardening.test.mjs`, `cross_feature_integration.test.mjs`) | PASS | SKIP | Pending | PARTIAL (verified off-device) |
+| **Chat & E2EE** | Conversation creation, ciphertext-only send/receive, seq order, delivery/read status | Unit (`ChatViewModelTest`) | PASS (`chat_safety.test.mjs`, `core_connection_ecosystem_e2e.test.mjs`) | PASS | SKIP | Pending | PARTIAL (verified off-device) |
+| **Chat & E2EE** | Reply, E2EE edit, server reaction, delete, cursor pagination (`beforeSeq`/`limit`) | Unit (`ChatViewModelTest`) | PASS (`chat_safety.test.mjs`, `core_connection_ecosystem_e2e.test.mjs`) | PASS | SKIP | Pending | PARTIAL (verified off-device) |
+| **Chat & E2EE** | Prekey bundle upload & atomic OPK consumption, ECDH+HKDF+AES-256-GCM | PASS (`DefaultE2eeCipherTest`) | PASS (`chat_safety.test.mjs`) | PASS | SKIP | Pending | PARTIAL (external crypto audit pending) |
+| **Chat & E2EE** | Attachment upload / encrypted media pipeline | Unit (`AttachmentUploadWorker`) | Mocked S3 PASS (`minio_media_turn.test.mjs`), Unconfigured `503` PASS | PASS (`0012` `media_objects`) | SKIP | Pending | BLOCKED (live MinIO stopped + `PickVisualMedia` wiring) |
+| **Social** | Post create, edit, delete, save, saved filter, reactions, comments, pagination | Unit (`FeedViewModelTest`) | PASS (`social_community.test.mjs`) | PASS | SKIP | Pending | PARTIAL (verified off-device) |
+| **Social** | Stories preview & expiry, public/private communities, block filtering | Unit (`FeedViewModelTest`, `:feature:social`, `:feature:stories`) | PASS (`social_community.test.mjs`, `cross_feature_integration.test.mjs`) | PASS | SKIP | Pending | PARTIAL (verified off-device) |
+| **Explore & Celebrations** | Auto-load proposals, Retry, search w/ block exclusion, `MOD-0008` overlap (belief-separated) | Unit (`ExploreViewModelTest`) | PASS (`http.test.mjs`, `experiences_finance.test.mjs`, `social_explore_grow_e2e.test.mjs`) | PASS | SKIP | Pending | PARTIAL (verified off-device) |
+| **Grow** | `MOD-0001` adaptive questionnaire, promises (persistent), self-care, achievements | Unit (`AdaptiveQuestionnaireEngineTest`) | PASS (`profile_modes.test.mjs`, `remaining_features.test.mjs`, `http.test.mjs`) | PASS | SKIP | Pending | PARTIAL (verified off-device) |
+| **DUO WALLET & Gifts** | Exact-decimal expenses, IDOR checks, gifts separate from debt, breakup settlement | Unit (`:feature:expenses`, `:feature:gifts`) | PASS (`experiences_finance.test.mjs`, `security_idor_hardening.test.mjs`, `eligibility_experiences.test.mjs`) | PASS | SKIP | Pending | PARTIAL (verified off-device) |
+| **Trust / Safety / Support** | Block, report → human moderation queue, chained audit, `F-28` tickets, `F-29` eligibility | Unit (`VerificationScreen`, `HelpSupportScreen`) | PASS (`admin_ops.test.mjs`, `support.test.mjs`, `cross_feature_integration.test.mjs`) | PASS | SKIP | Pending | PARTIAL (verified off-device) |
+| **Notifications & Settings** | Notification channels, OEM battery helper, `notificationMode=OFF`, blocked suppression | Unit (`PikFirebaseMessagingServiceTest`, `OemBatteryExemptionHelperTest`) | PASS (`cross_feature_integration.test.mjs`, `integrations_platform.test.mjs`) | PASS (`0012` `push_devices`, `user_settings`) | SKIP | Pending | PARTIAL (live FCM send untested) |
+| **Calls** | Deferred pilot behaviour (`callsAvailable: false`, disabled call buttons, no fake `CONNECTED`) | Unit (`CallsViewModelTest`) | PASS (`minio_media_turn.test.mjs`) | N/A | N/A | Pending | BLOCKED (external TURN deferred) |
+| **E2E 20-Journey Suite** | Multi-account cross-domain flows (`requests=36`) | N/A | PASS (`e2e_20_journeys.test.mjs`, `avgMs=25.53`, `maxMs=144.17`) | N/A | SKIP | Pending | PASS (Node local durable store) |
+| **Android Build / Lint / R8** | `testDebugUnitTest`, `:app:lintDebug`, `assembleDebug`, `assembleRelease`, `bundleRelease` | **PASS** (`93/93` across `52` XML files, `0` lint errors / `96` warnings, `MonochromeLauncherIcon=0`) | N/A | N/A | N/A | `emulator-5554 unauthorized` | **PASS (off-device)** |

@@ -5,3 +5,7 @@
 android {
     namespace = "com.pik.feature.expenses"
 }
+
+dependencies {
+    implementation(projects.core.database)
+}

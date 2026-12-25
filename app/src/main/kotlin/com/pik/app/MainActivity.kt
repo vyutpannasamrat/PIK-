@@ -2,6 +2,7 @@ package com.pik.app
 
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -75,6 +76,14 @@ class MainActivity : ComponentActivity() {
         SecureScreenFlag.enable(this) // REM-013: Prevent screenshots/recents leakage on sensitive screens
         enableEdgeToEdge()
         preferHighRefreshRate()
+        val updateMode = InAppUpdatePolicy.evaluate(
+            installedVersionCode = 1,
+            latestVersionCode = 1,
+            minimumSecurityVersionCode = 1,
+        )
+        if (updateMode != UpdateEnforcementMode.NONE) {
+            Log.i("PikUpdate", "Update enforcement evaluated: $updateMode")
+        }
         setContent {
             PikTheme {
                 PikNavRoot(mainViewModel = mainViewModel)
@@ -172,6 +181,15 @@ private fun PikMainShell(
             PikTopLevelTab.DISCOVER -> DiscoverScreen(modifier = modifier)
             PikTopLevelTab.CREATE -> CreateHubScreen(
                 onOpenChat = { mainViewModel.selectTab(PikTopLevelTab.INBOX) },
+                onOpenFeed = { mainViewModel.selectTab(PikTopLevelTab.HOME) },
+                onOpenStories = {
+                    mainViewModel.selectTab(PikTopLevelTab.YOU)
+                    mainViewModel.openYouSubScreen(YouSubScreen.STORIES)
+                },
+                onOpenCommunities = {
+                    mainViewModel.selectTab(PikTopLevelTab.YOU)
+                    mainViewModel.openYouSubScreen(YouSubScreen.COMMUNITIES)
+                },
                 modifier = modifier,
             )
             PikTopLevelTab.INBOX -> InboxScreen(
@@ -246,7 +264,11 @@ private fun PikMainShell(
                 YouSubScreen.SETTINGS -> SubScreenWrapper(
                     onBack = { mainViewModel.openYouSubScreen(YouSubScreen.ROOT) },
                     modifier = modifier,
-                ) { SettingsScreen() }
+                ) {
+                    SettingsScreen(
+                        onRequestAccountDeletion = { mainViewModel.openYouSubScreen(YouSubScreen.CONSENT_CENTRE) },
+                    )
+                }
                 YouSubScreen.CONNECTION_PORTAL -> SubScreenWrapper(
                     onBack = { mainViewModel.openYouSubScreen(YouSubScreen.ROOT) },
                     modifier = modifier,
@@ -297,6 +319,9 @@ private fun SubScreenWrapper(
 @Composable
 private fun CreateHubScreen(
     onOpenChat: () -> Unit,
+    onOpenFeed: () -> Unit,
+    onOpenStories: () -> Unit,
+    onOpenCommunities: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -306,6 +331,24 @@ private fun CreateHubScreen(
         Text(stringResource(R.string.create_title), style = MaterialTheme.typography.headlineSmall)
         Text(stringResource(R.string.create_subtitle))
         Button(
+            onClick = onOpenFeed,
+            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+        ) {
+            Text("Create Social Post")
+        }
+        OutlinedButton(
+            onClick = onOpenStories,
+            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+        ) {
+            Text("Share a Story")
+        }
+        OutlinedButton(
+            onClick = onOpenCommunities,
+            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+        ) {
+            Text("Start a Community")
+        }
+        OutlinedButton(
             onClick = onOpenChat,
             modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
         ) {

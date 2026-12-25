@@ -45,6 +45,9 @@ fun GiftsScreen(
             item {
                 Text("Gift Memory & Suggestions", style = MaterialTheme.typography.headlineSmall)
                 Text("Gifts are tracked separately and NEVER counted as debt.", style = MaterialTheme.typography.bodySmall)
+                data.statusMessage?.let { msg ->
+                    Text(msg, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                }
             }
 
             item {

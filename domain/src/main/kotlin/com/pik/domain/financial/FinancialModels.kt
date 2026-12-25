@@ -78,8 +78,10 @@ interface DuoExpenseRepository {
 }
 
 interface ExperienceRepository {
+    suspend fun listProposals(): Result<List<ExperienceProposal>> = Result.success(emptyList())
     suspend fun createProposal(title: String, category: String, partnerUserId: String): Result<ExperienceProposal>
     suspend fun respondProposal(proposalId: String, confirm: Boolean): Result<ExperienceProposal>
+    suspend fun computeCelebrationOverlap(prefsA: List<String>, prefsB: List<String>): Result<Double> = Result.success(0.0)
     suspend fun recordGift(recipientUserId: String, occasion: String, title: String): Result<GiftRecord>
     suspend fun listGifts(occasion: String): Result<GiftsBundle>
 }

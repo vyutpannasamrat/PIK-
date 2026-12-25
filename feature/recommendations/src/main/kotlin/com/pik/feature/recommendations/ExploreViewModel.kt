@@ -16,6 +16,7 @@ import javax.inject.Inject
 data class ExploreUiData(
     val proposals: List<ExperienceProposal> = emptyList(),
     val celebrations: List<CelebrationExperience> = emptyList(),
+    val overlapScore: Double? = null,
     val statusMessage: String? = null,
 )
 
@@ -27,12 +28,53 @@ class ExploreViewModel @Inject constructor(
     private val _uiState = MutableStateFlow<PikUiState<ExploreUiData>>(PikUiState.Success(ExploreUiData()))
     val uiState: StateFlow<PikUiState<ExploreUiData>> = _uiState.asStateFlow()
 
+    private var lastLoadedData: ExploreUiData = ExploreUiData()
+
     private fun current(): ExploreUiData =
-        (_uiState.value as? PikUiState.Success)?.data ?: ExploreUiData()
+        (_uiState.value as? PikUiState.Success)?.data ?: lastLoadedData
+
+    fun dismissError() {
+        _uiState.value = PikUiState.Success(lastLoadedData)
+    }
+
+    fun loadProposals() {
+        val prev = current()
+        viewModelScope.launch {
+            experienceRepository.listProposals()
+                .onSuccess { list ->
+                    val updated = prev.copy(proposals = list)
+                    lastLoadedData = updated
+                    _uiState.value = PikUiState.Success(updated)
+                }
+                .onFailure { err ->
+                    _uiState.value = PikUiState.Error(err.message ?: "Unable to load proposals.")
+                }
+        }
+    }
+
+    fun computeOverlap(prefsA: List<String>, prefsB: List<String>) {
+        val prev = current()
+        viewModelScope.launch {
+            experienceRepository.computeCelebrationOverlap(prefsA, prefsB)
+                .onSuccess { score ->
+                    val updated = prev.copy(
+                        overlapScore = score,
+                        statusMessage = "Celebration preference overlap (MOD-0008): ${(score * 100).toInt()}% (no belief data used)",
+                    )
+                    lastLoadedData = updated
+                    _uiState.value = PikUiState.Success(updated)
+                }
+                .onFailure { err ->
+                    _uiState.value = PikUiState.Error(err.message ?: "Unable to compute overlap.")
+                }
+        }
+    }
 
     fun setPublicCelebrations(items: List<CelebrationExperience>) {
         val filtered = CelebrationCulturalFilter.filterForPublicDiscovery(items)
-        _uiState.value = PikUiState.Success(current().copy(celebrations = filtered))
+        val updated = current().copy(celebrations = filtered)
+        lastLoadedData = updated
+        _uiState.value = PikUiState.Success(updated)
     }
 
     fun proposeExperience(title: String, category: String, partnerUserId: String) {
@@ -45,12 +87,12 @@ class ExploreViewModel @Inject constructor(
         viewModelScope.launch {
             experienceRepository.createProposal(title.trim(), category.trim(), partnerUserId.trim())
                 .onSuccess { created ->
-                    _uiState.value = PikUiState.Success(
-                        prev.copy(
-                            proposals = prev.proposals + created,
-                            statusMessage = "Proposal sent: ${created.title}",
-                        ),
+                    val updated = prev.copy(
+                        proposals = prev.proposals + created,
+                        statusMessage = "Proposal sent: ${created.title}",
                     )
+                    lastLoadedData = updated
+                    _uiState.value = PikUiState.Success(updated)
                 }
                 .onFailure { err ->
                     _uiState.value = PikUiState.Error(err.message ?: "Failed to create experience proposal.")
@@ -62,13 +104,13 @@ class ExploreViewModel @Inject constructor(
         val prev = current()
         viewModelScope.launch {
             experienceRepository.respondProposal(proposalId, confirm)
-                .onSuccess { updated ->
-                    _uiState.value = PikUiState.Success(
-                        prev.copy(
-                            proposals = prev.proposals.map { if (it.id == proposalId) updated else it },
-                            statusMessage = if (confirm) "Proposal confirmed" else "Proposal declined",
-                        ),
+                .onSuccess { updatedProposal ->
+                    val updated = prev.copy(
+                        proposals = prev.proposals.map { if (it.id == proposalId) updatedProposal else it },
+                        statusMessage = if (confirm) "Proposal confirmed" else "Proposal declined",
                     )
+                    lastLoadedData = updated
+                    _uiState.value = PikUiState.Success(updated)
                 }
                 .onFailure { err ->
                     _uiState.value = PikUiState.Error(err.message ?: "Failed to update proposal.")

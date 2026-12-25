@@ -28,6 +28,8 @@ export function createDsarService(
     socialStore,
     financeStore,
     featuresStore,
+    matchingStore,
+    connectionStore,
     externalProcessors = [],
     onPersistDsar,
     onPersistAll,
@@ -90,6 +92,8 @@ export function createDsarService(
         ["featuresStore", featuresStore],
         ["socialStore", socialStore],
         ["financeStore", financeStore],
+        ...(matchingStore ? [["matchingStore", matchingStore]] : []),
+        ...(connectionStore ? [["connectionStore", connectionStore]] : []),
       ];
       for (const [name, ref] of storeRegistry) {
         if (ref) connectedStores.push(name);
@@ -170,6 +174,30 @@ export function createDsarService(
         stepsCompleted.push(
           financialLedgerPseudonymisedWithPerEntryId ? "FINANCE_LEDGER_PSEUDONYMISED" : "FINANCE_NO_ACTIVE_RECORDS",
         );
+      }
+
+      // 7b. Cancel pending match requests & archive active connections / rank proposals
+      if (matchingStore) {
+        for (const r of matchingStore.requestsById.values()) {
+          if ((r.senderUserId === userId || r.targetUserId === userId) && r.status === "PENDING") {
+            r.status = "CANCELLED";
+            r.updatedAt = nowIso;
+          }
+        }
+        for (const c of matchingStore.connectionsById.values()) {
+          if ((c.userA === userId || c.userB === userId) && c.status === "ACTIVE") {
+            c.status = "ARCHIVED_BREAKUP";
+          }
+        }
+        stepsCompleted.push("MATCHING_AND_CONNECTIONS_ARCHIVED");
+      }
+      if (connectionStore) {
+        for (const [key, prop] of connectionStore.proposalsByKey.entries()) {
+          if (prop?.confirmedBy?.has(userId) || prop?.confirmExclusiveBy?.has(userId)) {
+            connectionStore.proposalsByKey.delete(key);
+          }
+        }
+        stepsCompleted.push("RANK_PROPOSALS_CLEARED");
       }
 
       // 8. External processors (e.g. push/verification/analytics sinks) - await each and record only after completion

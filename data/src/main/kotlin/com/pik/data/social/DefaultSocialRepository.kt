@@ -6,10 +6,13 @@ import com.pik.core.network.CreateGroupPostRequestDto
 import com.pik.core.network.CreateGroupRequestDto
 import com.pik.core.network.CreatePostRequestDto
 import com.pik.core.network.CreateStoryRequestDto
+import com.pik.core.network.DeletePostRequestDto
+import com.pik.core.network.EditPostRequestDto
 import com.pik.core.network.FeedPostDto
 import com.pik.core.network.GroupActionRequestDto
 import com.pik.core.network.PikApiService
 import com.pik.core.network.ReactPostRequestDto
+import com.pik.core.network.SavePostRequestDto
 import com.pik.core.network.SocialStoryDto
 import com.pik.domain.chat.PrimaryReaction
 import com.pik.domain.discovery.ConnectionMode
@@ -37,6 +40,23 @@ class DefaultSocialRepository @Inject constructor(
         runCatching {
             apiService.createSocialPost(CreatePostRequestDto(body, audience.name, mode.name)).data.toDomain()
         }
+
+    override suspend fun editPost(postId: String, body: String, audience: SocialAudience?): Result<FeedPost> =
+        runCatching {
+            apiService.editSocialPost(EditPostRequestDto(postId, body, audience?.name)).data.toDomain()
+        }
+
+    override suspend fun deletePost(postId: String): Result<Unit> = runCatching {
+        apiService.deleteSocialPost(DeletePostRequestDto(postId))
+    }
+
+    override suspend fun savePost(postId: String): Result<List<String>> = runCatching {
+        apiService.saveSocialPost(SavePostRequestDto(postId)).data["savedPostIds"].orEmpty()
+    }
+
+    override suspend fun listSavedPosts(): Result<List<FeedPost>> = runCatching {
+        apiService.listSavedPosts().data.posts.map { it.toDomain() }
+    }
 
     override suspend fun reactToPost(postId: String, reaction: PrimaryReaction): Result<FeedPost> = runCatching {
         apiService.reactSocialPost(ReactPostRequestDto(postId, reaction.name)).data.toDomain()

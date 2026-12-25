@@ -113,7 +113,10 @@ export function createProfileStore(initial = {}) {
   };
 }
 
-export function createProfileService(store = createProfileStore(), { onPersist } = {}) {
+export function createProfileService(
+  store = createProfileStore(),
+  { onPersist, isBlockedBetween: externalIsBlockedBetween, onBlockUser, onReportProfile } = {},
+) {
   function persist() {
     onPersist?.(store);
   }
@@ -144,7 +147,7 @@ export function createProfileService(store = createProfileStore(), { onPersist }
   function isBlockedBetween(userA, userB) {
     const aBlocks = store.blocksByUserId.get(userA) ?? [];
     const bBlocks = store.blocksByUserId.get(userB) ?? [];
-    return aBlocks.includes(userB) || bBlocks.includes(userA);
+    return aBlocks.includes(userB) || bBlocks.includes(userA) || Boolean(externalIsBlockedBetween?.(userA, userB));
   }
 
   return {
@@ -401,6 +404,7 @@ export function createProfileService(store = createProfileStore(), { onPersist }
         list.push(targetUserId);
       }
       store.blocksByUserId.set(user.userId, list);
+      onBlockUser?.(user.userId, targetUserId, req.nowMs);
       persist();
       return okResponse(200, { blockedUserIds: list }, correlationId);
     },
@@ -424,6 +428,7 @@ export function createProfileService(store = createProfileStore(), { onPersist }
         createdAt: new Date(nowMs).toISOString(),
       };
       store.reports.push(report);
+      onReportProfile?.(report, nowMs);
       persist();
       return okResponse(201, report, correlationId);
     },

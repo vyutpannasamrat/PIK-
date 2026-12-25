@@ -1,5 +1,6 @@
 package com.pik.data.financial
 
+import com.pik.core.network.CelebrationOverlapRequestDto
 import com.pik.core.network.ConfirmSettlementRequestDto
 import com.pik.core.network.CreateExpenseRequestDto
 import com.pik.core.network.CreateProposalRequestDto
@@ -69,6 +70,12 @@ class DefaultExperienceRepository @Inject constructor(
     private val apiService: PikApiService,
 ) : ExperienceRepository {
 
+    override suspend fun listProposals(): Result<List<ExperienceProposal>> = runCatching {
+        apiService.listProposals().data.proposals.map { dto ->
+            ExperienceProposal(dto.id, dto.title, dto.category, dto.partnerUserId, dto.status)
+        }
+    }
+
     override suspend fun createProposal(
         title: String,
         category: String,
@@ -84,6 +91,11 @@ class DefaultExperienceRepository @Inject constructor(
         ).data
         ExperienceProposal(dto.id, dto.title, dto.category, dto.partnerUserId, dto.status)
     }
+
+    override suspend fun computeCelebrationOverlap(prefsA: List<String>, prefsB: List<String>): Result<Double> =
+        runCatching {
+            apiService.computeCelebrationOverlap(CelebrationOverlapRequestDto(prefsA, prefsB)).data.overlapScore
+        }
 
     override suspend fun recordGift(recipientUserId: String, occasion: String, title: String): Result<GiftRecord> =
         runCatching {

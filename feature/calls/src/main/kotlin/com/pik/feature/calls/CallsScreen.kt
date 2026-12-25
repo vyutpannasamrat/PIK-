@@ -36,7 +36,7 @@ fun CallsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("Audio & Video Calls (WebRTC)", style = MaterialTheme.typography.headlineSmall)
-        PikStateContainer(state = uiState, onRetry = {}) { data ->
+        PikStateContainer(state = uiState, onRetry = { viewModel.endCall() }) { data ->
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

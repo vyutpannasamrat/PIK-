@@ -49,6 +49,17 @@ data class RecoveryRequestDto(
 )
 
 @Serializable
+data class RevokeSessionsRequestDto(
+    val sessionId: String? = null,
+    val revokeAllOther: Boolean = false,
+)
+
+@Serializable
+data class RevokeSessionsResponseDto(
+    val revoked: Boolean = false,
+)
+
+@Serializable
 data class AuthSessionDto(
     val sessionId: String,
     val userId: String,
@@ -495,6 +506,9 @@ data class ChatMessageDto(
     val sequenceNumber: Long,
     val ciphertextB64: String = "",
     val deliveryState: String = "SENT",
+    val reactions: Map<String, String> = emptyMap(),
+    val replyToMessageId: String? = null,
+    val editedAt: String? = null,
     val deletedForAll: Boolean = false,
 )
 
@@ -502,6 +516,7 @@ data class ChatMessageDto(
 data class ChatMessagesPayloadDto(
     val conversationId: String,
     val messages: List<ChatMessageDto>,
+    val hasMore: Boolean = false,
 )
 
 @Serializable
@@ -509,6 +524,13 @@ data class SendChatMessageRequestDto(
     val conversationId: String,
     val conversationMembers: List<String>,
     val clientIdempotencyKey: String,
+    val ciphertextB64: String,
+    val replyToMessageId: String? = null,
+)
+
+@Serializable
+data class EditChatMessageRequestDto(
+    val messageId: String,
     val ciphertextB64: String,
 )
 
@@ -521,6 +543,12 @@ data class UpdateMessageStateRequestDto(
 @Serializable
 data class DeleteMessageRequestDto(
     val messageId: String,
+)
+
+@Serializable
+data class ReactChatMessageRequestDto(
+    val messageId: String,
+    val reaction: String,
 )
 
 @Serializable
@@ -607,6 +635,28 @@ data class CreatePostRequestDto(
     val body: String,
     val audience: String,
     val mode: String,
+)
+
+@Serializable
+data class EditPostRequestDto(
+    val postId: String,
+    val body: String? = null,
+    val audience: String? = null,
+)
+
+@Serializable
+data class DeletePostRequestDto(
+    val postId: String,
+)
+
+@Serializable
+data class SavePostRequestDto(
+    val postId: String,
+)
+
+@Serializable
+data class SavedPostsPayloadDto(
+    val posts: List<FeedPostDto> = emptyList(),
 )
 
 @Serializable
@@ -761,6 +811,25 @@ data class ExperienceProposalDto(
 )
 
 @Serializable
+data class ProposalsPayloadDto(
+    val proposals: List<ExperienceProposalDto> = emptyList(),
+)
+
+@Serializable
+data class CelebrationOverlapRequestDto(
+    val prefsA: List<String>,
+    val prefsB: List<String>,
+)
+
+@Serializable
+data class CelebrationOverlapResponseDto(
+    val overlapScore: Double = 0.0,
+    val modelId: String = "MOD-0008",
+    val personalBeliefUsed: Boolean = false,
+    val disclaimer: String = "",
+)
+
+@Serializable
 data class RecordGiftRequestDto(
     val recipientUserId: String,
     val occasion: String,
@@ -845,6 +914,36 @@ data class MediaUploadUrlResponseDto(
     val mediaId: String,
     val uploadSignature: String,
     val expiresAtMs: Long,
+    val objectStorageConfigured: Boolean = false,
+)
+
+@Serializable
+data class MediaUploadBytesRequestDto(
+    val mediaId: String,
+    val contentBase64: String,
+    val uploadSignature: String,
+    val expiresAtMs: Long,
+)
+
+@Serializable
+data class MediaObjectDto(
+    val id: String,
+    val objectKey: String = "",
+    val mimeType: String = "",
+    val sizeBytes: Long = 0L,
+    val status: String = "",
+)
+
+@Serializable
+data class MediaSignedUrlResponseDto(
+    val mediaId: String,
+    val signedUrl: String,
+    val expiresAtMs: Long,
+)
+
+@Serializable
+data class MediaDeleteRequestDto(
+    val mediaId: String,
 )
 
 /**
@@ -865,6 +964,9 @@ interface PikApiService {
 
     @POST("/api/v1/auth/logout")
     suspend fun logout(): ApiEnvelopeDto<Map<String, Boolean>>
+
+    @POST("/api/v1/auth/sessions/revoke")
+    suspend fun revokeSessions(@Body request: RevokeSessionsRequestDto): ApiEnvelopeDto<RevokeSessionsResponseDto>
 
     @POST("/api/v1/auth/recovery/request")
     suspend fun requestRecovery(@Body request: RecoveryRequestDto): ApiEnvelopeDto<RecoveryResponseDto>
@@ -941,13 +1043,23 @@ interface PikApiService {
     suspend fun listConversations(): ApiEnvelopeDto<ConversationsPayloadDto>
 
     @GET("/api/v1/chat/messages")
-    suspend fun getChatMessages(@Query("conversationId") conversationId: String): ApiEnvelopeDto<ChatMessagesPayloadDto>
+    suspend fun getChatMessages(
+        @Query("conversationId") conversationId: String,
+        @Query("beforeSeq") beforeSeq: Long? = null,
+        @Query("limit") limit: Int? = null,
+    ): ApiEnvelopeDto<ChatMessagesPayloadDto>
 
     @POST("/api/v1/chat/messages")
     suspend fun sendChatMessage(@Body request: SendChatMessageRequestDto): ApiEnvelopeDto<ChatMessageDto>
 
     @POST("/api/v1/chat/messages/status")
     suspend fun updateMessageState(@Body request: UpdateMessageStateRequestDto): ApiEnvelopeDto<ChatMessageDto>
+
+    @POST("/api/v1/chat/messages/edit")
+    suspend fun editChatMessage(@Body request: EditChatMessageRequestDto): ApiEnvelopeDto<ChatMessageDto>
+
+    @POST("/api/v1/chat/messages/react")
+    suspend fun reactToChatMessage(@Body request: ReactChatMessageRequestDto): ApiEnvelopeDto<ChatMessageDto>
 
     @POST("/api/v1/chat/messages/delete")
     suspend fun deleteChatMessage(@Body request: DeleteMessageRequestDto): ApiEnvelopeDto<ChatMessageDto>
@@ -978,6 +1090,18 @@ interface PikApiService {
 
     @POST("/api/v1/social/posts")
     suspend fun createSocialPost(@Body request: CreatePostRequestDto): ApiEnvelopeDto<FeedPostDto>
+
+    @PUT("/api/v1/social/posts")
+    suspend fun editSocialPost(@Body request: EditPostRequestDto): ApiEnvelopeDto<FeedPostDto>
+
+    @POST("/api/v1/social/posts/delete")
+    suspend fun deleteSocialPost(@Body request: DeletePostRequestDto): ApiEnvelopeDto<Map<String, Boolean>>
+
+    @POST("/api/v1/social/posts/save")
+    suspend fun saveSocialPost(@Body request: SavePostRequestDto): ApiEnvelopeDto<Map<String, List<String>>>
+
+    @GET("/api/v1/social/saved")
+    suspend fun listSavedPosts(): ApiEnvelopeDto<SavedPostsPayloadDto>
 
     @POST("/api/v1/social/posts/react")
     suspend fun reactSocialPost(@Body request: ReactPostRequestDto): ApiEnvelopeDto<FeedPostDto>
@@ -1015,11 +1139,19 @@ interface PikApiService {
     @POST("/api/v1/finance/settlements/confirm")
     suspend fun confirmSettlement(@Body request: ConfirmSettlementRequestDto): ApiEnvelopeDto<SettlementResultDto>
 
+    @GET("/api/v1/experiences/proposals")
+    suspend fun listProposals(): ApiEnvelopeDto<ProposalsPayloadDto>
+
     @POST("/api/v1/experiences/proposals")
     suspend fun createProposal(@Body request: CreateProposalRequestDto): ApiEnvelopeDto<ExperienceProposalDto>
 
     @POST("/api/v1/experiences/proposals/respond")
     suspend fun respondProposal(@Body request: RespondProposalRequestDto): ApiEnvelopeDto<ExperienceProposalDto>
+
+    @POST("/api/v1/celebrations/overlap")
+    suspend fun computeCelebrationOverlap(
+        @Body request: CelebrationOverlapRequestDto,
+    ): ApiEnvelopeDto<CelebrationOverlapResponseDto>
 
     @POST("/api/v1/gifts")
     suspend fun recordGift(@Body request: RecordGiftRequestDto): ApiEnvelopeDto<GiftDto>
@@ -1056,6 +1188,15 @@ interface PikApiService {
 
     @POST("/api/v1/media/upload-url")
     suspend fun requestMediaUploadUrl(@Body request: MediaUploadRequestDto): ApiEnvelopeDto<MediaUploadUrlResponseDto>
+
+    @POST("/api/v1/media/blob")
+    suspend fun uploadMediaBytes(@Body request: MediaUploadBytesRequestDto): ApiEnvelopeDto<MediaObjectDto>
+
+    @GET("/api/v1/media/signed-url")
+    suspend fun getMediaSignedUrl(@Query("mediaId") mediaId: String): ApiEnvelopeDto<MediaSignedUrlResponseDto>
+
+    @POST("/api/v1/media/delete")
+    suspend fun deleteMedia(@Body request: MediaDeleteRequestDto): ApiEnvelopeDto<Map<String, String>>
 
     @GET("/api/v1/support/categories")
     suspend fun getSupportCategories(): ApiEnvelopeDto<SupportCategoriesPayloadDto>

@@ -10,9 +10,13 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -27,6 +31,9 @@ fun ConnectionPortalScreen(
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var connectionId by remember { mutableStateOf("") }
+    var selfUserId by remember { mutableStateOf("") }
+    var partnerUserId by remember { mutableStateOf("") }
 
     Column(
         modifier = modifier.fillMaxSize().padding(16.dp),
@@ -35,7 +42,17 @@ fun ConnectionPortalScreen(
         Text("Connection Portal", style = MaterialTheme.typography.headlineSmall)
         PikStateContainer(
             state = uiState,
-            onRetry = {},
+            onRetry = {
+                if (connectionId.isNotBlank() && selfUserId.isNotBlank() && partnerUserId.isNotBlank()) {
+                    viewModel.requestRankTransition(
+                        userA = selfUserId.trim(),
+                        userB = partnerUserId.trim(),
+                        targetRank = ConnectionRank.BEST_FRIEND,
+                        bothConfirmed = false,
+                        connectionId = connectionId.trim(),
+                    )
+                }
+            },
         ) { data ->
             val state = data.state
             Card(modifier = Modifier.fillMaxWidth()) {
@@ -48,19 +65,41 @@ fun ConnectionPortalScreen(
                     }
                 }
             }
+            OutlinedTextField(
+                value = connectionId,
+                onValueChange = { connectionId = it },
+                label = { Text("Connection ID") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+            )
+            OutlinedTextField(
+                value = selfUserId,
+                onValueChange = { selfUserId = it },
+                label = { Text("Your User ID") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+            )
+            OutlinedTextField(
+                value = partnerUserId,
+                onValueChange = { partnerUserId = it },
+                label = { Text("Partner User ID") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
-                    enabled = state.status == ConnectionStatus.ACTIVE,
+                    enabled = state.status == ConnectionStatus.ACTIVE && connectionId.isNotBlank() && selfUserId.isNotBlank() && partnerUserId.isNotBlank(),
                     onClick = {
                         viewModel.requestRankTransition(
-                            userA = "me",
-                            userB = "partner",
+                            userA = selfUserId.trim(),
+                            userB = partnerUserId.trim(),
                             targetRank = ConnectionRank.BEST_FRIEND,
-                            bothConfirmed = true,
+                            bothConfirmed = false,
+                            connectionId = connectionId.trim(),
                         )
                     },
                 ) {
-                    Text("Mutual: Best Friend")
+                    Text("Propose: Best Friend")
                 }
                 OutlinedButton(
                     enabled = state.status == ConnectionStatus.ACTIVE,

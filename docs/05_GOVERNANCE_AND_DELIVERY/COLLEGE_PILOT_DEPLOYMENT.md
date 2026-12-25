@@ -71,7 +71,8 @@ Production startup (`PIK_ENV=production` or `NODE_ENV=production`) **fails close
 2. `PIK_ALLOW_PILOT_TEST_OTP` is `true` (`PRODUCTION_TEST_AUTH_FORBIDDEN`).
 3. `SMS_OTP_PROVIDER` / `SMS_OTP_API_KEY` are missing (`PRODUCTION_SMS_OTP_NOT_CONFIGURED`).
 4. `KYC_PROVIDER_API_KEY` is missing (`PRODUCTION_KYC_NOT_CONFIGURED`).
-5. PostgreSQL / Supabase DB is unconfigured (`PRODUCTION_DB_NOT_CONFIGURED`).
+5. `TURN_SERVER_URL` / `TURN_USERNAME` / `TURN_CREDENTIAL` are missing (`PRODUCTION_TURN_NOT_CONFIGURED`).
+6. PostgreSQL / Supabase DB is unconfigured (`PRODUCTION_DB_NOT_CONFIGURED`).
 
 ---
 
@@ -109,3 +110,35 @@ Production startup (`PIK_ENV=production` or `NODE_ENV=production`) **fails close
 | Live paid KYC / government ID 18+ verification | **Deferred** (Zero-cost pilot) / **Blocked** on vendor credentials for Production |
 | TURN relay & live audio/video WebRTC calling | **Deferred** (Zero-cost pilot) / **Blocked** on coturn/TURN provisioning for Production |
 | Production launch readiness | **Not Production-Ready** while `college_pilot` or deferred credentials apply |
+
+---
+
+## 9. Windows PowerShell Runbook
+
+```powershell
+# 1. Start local MinIO + API (requires Docker Desktop running + S3 keys in .env)
+docker compose up -d minio minio-init
+
+# 2. Start backend directly on Windows (load git-ignored backend/api/.env)
+Set-Location backend/api
+Get-Content .env | ForEach-Object { if ($_ -match '^([^#=]+)=(.*)$') { [Environment]::SetEnvironmentVariable($matches[1].Trim(), $matches[2].Trim(), 'Process') } }
+node src/server.mjs
+
+# 3. Apply SQL migrations 0001–0011 to Supabase/PostgreSQL (requires psql)
+Get-ChildItem backend/supabase/migrations/*.sql | Where-Object { $_.Name -notmatch 'rollback' } | Sort-Object Name | ForEach-Object { psql $env:DATABASE_URL -v ON_ERROR_STOP=1 -f $_.FullName }
+
+# 4. Run backend tests
+Set-Location backend/api; npm test
+
+# 5. Run Android tests, lint, debug APK, unsigned release APK, and AAB
+.\gradlew.bat testDebugUnitTest --stacktrace
+.\gradlew.bat lintDebug
+.\gradlew.bat assembleDebug assembleRelease bundleRelease --stacktrace
+
+# 6. Start emulator, install debug APK, and inspect logs
+& "$env:LOCALAPPDATA\Android\Sdk\emulator\emulator.exe" -avd Medium_Phone_API_37.0 -no-snapshot-load
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" devices -l
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r app/build/outputs/apk/debug/app-debug.apk
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" shell am start -n com.pik.app/.MainActivity
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" logcat -s AndroidRuntime:E Pik:D
+```

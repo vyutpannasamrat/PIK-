@@ -31,29 +31,45 @@ class SettingsViewModel @Inject constructor(
 
     fun loadSettings() {
         viewModelScope.launch {
-            repository.getSettings().onSuccess { settings ->
-                _uiState.value = PikUiState.Success(current().copy(settings = settings))
-            }
+            repository.getSettings()
+                .onSuccess { settings ->
+                    _uiState.value = PikUiState.Success(current().copy(settings = settings, statusMessage = null))
+                }
+                .onFailure { err ->
+                    _uiState.value = PikUiState.Error(err.message ?: "Unable to load settings. Please retry.")
+                }
         }
     }
 
     fun updateSettings(updated: AccountSettings) {
         val prev = current()
         viewModelScope.launch {
-            repository.updateSettings(updated).onSuccess { saved ->
-                _uiState.value = PikUiState.Success(
-                    prev.copy(settings = saved, statusMessage = "Settings saved"),
-                )
-            }
+            repository.updateSettings(updated)
+                .onSuccess { saved ->
+                    _uiState.value = PikUiState.Success(
+                        prev.copy(settings = saved, statusMessage = "Settings saved"),
+                    )
+                }
+                .onFailure { err ->
+                    _uiState.value = PikUiState.Success(
+                        prev.copy(statusMessage = err.message ?: "Failed to save settings. Please retry."),
+                    )
+                }
         }
     }
 
     fun exportData() {
         val prev = current()
         viewModelScope.launch {
-            repository.exportDsarData().onSuccess { msg ->
-                _uiState.value = PikUiState.Success(prev.copy(exportStatus = msg))
-            }
+            repository.exportDsarData()
+                .onSuccess { msg ->
+                    _uiState.value = PikUiState.Success(prev.copy(exportStatus = msg, statusMessage = null))
+                }
+                .onFailure { err ->
+                    _uiState.value = PikUiState.Success(
+                        prev.copy(statusMessage = err.message ?: "Data export failed. Please retry."),
+                    )
+                }
         }
     }
 }

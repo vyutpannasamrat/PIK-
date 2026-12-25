@@ -107,13 +107,16 @@ export function createSocialService(
           .map((s) => s.trim())
           .filter(Boolean),
       );
-      const posts = [...store.postsById.values()]
+      const limit = Math.min(Math.max(Number(req.query?.limit ?? 50) || 50, 1), 100);
+      const offset = Math.max(Number(req.query?.offset ?? 0) || 0, 0);
+      const matching = [...store.postsById.values()]
         .filter((p) => canViewPost(p, user.userId, circleMemberIds, mode))
         .map((p) => ({
           ...p,
           comments: store.commentsByPostId.get(p.id) ?? [],
         }));
-      return okResponse(200, { mode, posts }, correlationId);
+      const posts = matching.slice(offset, offset + limit);
+      return okResponse(200, { mode, posts, hasMore: offset + posts.length < matching.length }, correlationId);
     },
 
     handleReactPost(req, { correlationId, user }) {
@@ -185,7 +188,8 @@ export function createSocialService(
           .map((s) => s.trim())
           .filter(Boolean),
       );
-      const stories = [...store.storiesById.values()]
+      const limit = Math.min(Math.max(Number(req.query?.limit ?? 50) || 50, 1), 100);
+      const matchingStories = [...store.storiesById.values()]
         .filter((s) => {
           if (s.expiresAtMs <= nowMs) return false;
           if (isBlockedBetween?.(user.userId, s.authorId)) return false;
@@ -198,7 +202,8 @@ export function createSocialService(
           ...s,
           viewerIds: s.authorId === user.userId ? s.viewerIds : undefined,
         }));
-      return okResponse(200, { stories }, correlationId);
+      const stories = matchingStories.slice(0, limit);
+      return okResponse(200, { stories, hasMore: matchingStories.length > stories.length }, correlationId);
     },
 
     handleViewStory(req, { correlationId, user }) {
@@ -337,10 +342,12 @@ export function createSocialService(
       if (group.privacy === "PRIVATE" && !group.membersByUserId[user.userId]) {
         return errorResponse(403, "FORBIDDEN", "Private group posts require membership.", correlationId);
       }
-      const posts = (store.groupPostsByGroupId.get(groupId) ?? []).filter(
+      const limit = Math.min(Math.max(Number(req.query?.limit ?? 50) || 50, 1), 100);
+      const matchingGroupPosts = (store.groupPostsByGroupId.get(groupId) ?? []).filter(
         (p) => !isBlockedBetween?.(user.userId, p.authorId),
       );
-      return okResponse(200, { groupId, posts }, correlationId);
+      const posts = matchingGroupPosts.slice(0, limit);
+      return okResponse(200, { groupId, posts, hasMore: matchingGroupPosts.length > posts.length }, correlationId);
     },
 
     handleModerateGroup(req, { correlationId, user }) {

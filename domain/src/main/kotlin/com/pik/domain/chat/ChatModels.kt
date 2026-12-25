@@ -45,6 +45,13 @@ data class ChatMessage(
     val reactions: Map<String, PrimaryReaction> = emptyMap(),
     val createdAtEpochMs: Long,
     val deletedForAll: Boolean = false,
+    val replyToMessageId: String? = null,
+    val editedAt: String? = null,
+)
+
+data class ChatMessagesPage(
+    val messages: List<ChatMessage>,
+    val hasMore: Boolean,
 )
 
 data class ChatConversation(
@@ -63,11 +70,17 @@ interface E2eeCipher {
 interface ChatRepository {
     suspend fun listConversations(): Result<List<ChatConversation>>
     suspend fun getMessages(conversationId: String): Result<List<ChatMessage>>
+    suspend fun getMessagesPage(
+        conversationId: String,
+        beforeSeq: Long? = null,
+        limit: Int = 50,
+    ): Result<ChatMessagesPage> = getMessages(conversationId).map { ChatMessagesPage(it, hasMore = false) }
     suspend fun sendMessage(
         conversationId: String,
         members: List<String>,
         clientIdempotencyKey: String,
         plaintext: String,
+        replyToMessageId: String? = null,
     ): Result<ChatMessage>
     suspend fun sendEncryptedMessage(
         conversationId: String,
@@ -75,6 +88,23 @@ interface ChatRepository {
         clientIdempotencyKey: String,
         ciphertextB64: String,
     ): Result<ChatMessage>
+    suspend fun editMessage(
+        conversationId: String,
+        messageId: String,
+        plaintext: String,
+    ): Result<ChatMessage>
     suspend fun markDeliveryState(messageId: String, state: MessageDeliveryState): Result<ChatMessage>
+    suspend fun reactToMessage(messageId: String, reaction: PrimaryReaction): Result<ChatMessage>
     suspend fun deleteMessage(messageId: String): Result<ChatMessage>
+}
+
+interface MediaUploadRepository {
+    suspend fun authorizeAndUploadEncrypted(
+        purpose: String,
+        mimeType: String,
+        ciphertext: ByteArray,
+        idempotencyKey: String,
+    ): Result<String>
+
+    suspend fun deleteMedia(mediaId: String): Result<Unit>
 }

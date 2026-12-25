@@ -7,9 +7,9 @@ import { handleDiscoveryQuery } from "./discovery.mjs";
 import { createChatRelay, createChatStore } from "./chat.mjs";
 import { createFinanceService, createFinanceStore, handleBreakupSettlement } from "./finance.mjs";
 import { createSafetyService, createSafetyStore, handleModerationDecision } from "./moderation.mjs";
-import { handleMutualRankTransition } from "./connection.mjs";
+import { createConnectionRankService, createConnectionStore } from "./connection.mjs";
 import { createDsarService, createDsarStore } from "./dsar.mjs";
-import { handleCreatePromise } from "./promises.mjs";
+import { RedisRestRateLimiter } from "./rateLimiter.mjs";
 import { createSupportService, createSupportStore } from "./support.mjs";
 import { handleEvaluateEligibility } from "./eligibility.mjs";
 import { createExperienceService, createExperienceStore, handleCreateExperienceSession } from "./experiences.mjs";
@@ -21,6 +21,7 @@ import { createAdminOpsService, createAdminStore } from "./admin_ops.mjs";
 import { ADMIN_CONSOLE_HTML } from "./admin_console_html.mjs";
 import { createMetricsRegistry, resolveEnvironmentConfig, validateDeploymentConfig } from "./observability_resilience.mjs";
 import { createPersistenceRepository } from "./db.mjs";
+import { TransactionalOutboxWorker } from "./outboxWorker.mjs";
 import { createAuthService, createAuthStore } from "./auth.mjs";
 import { createProfileService, createProfileStore } from "./profile.mjs";
 import { createMatchingService, createMatchingStore } from "./matching.mjs";
@@ -61,9 +62,12 @@ function sendJson(res, responseObj, corsOrigin, req = null) {
   const headers = {
     "Content-Type": "application/json; charset=utf-8",
     "Access-Control-Allow-Origin": corsOrigin,
-    "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Correlation-Id",
-    "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+    "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Correlation-Id, Idempotency-Key",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
     "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Cache-Control": "no-store",
     ...(shouldGzip ? { "Content-Encoding": "gzip", Vary: "Accept-Encoding" } : {}),
     ...(responseObj.headers ?? {}),
   };
@@ -78,7 +82,9 @@ export function createPikHttpServer({
   env = process.env,
   jwtSecret = env.SUPABASE_JWT_SECRET,
   corsOrigin = env.PIK_CORS_ORIGIN ?? "https://app.pik.internal",
-  rateLimiter = new SlidingWindowRateLimiter(60, 60_000),
+  rateLimiter = env.REDIS_REST_URL && env.REDIS_REST_TOKEN
+    ? new RedisRestRateLimiter({ restUrl: env.REDIS_REST_URL, restToken: env.REDIS_REST_TOKEN, maxRequests: 60, windowMs: 60_000 })
+    : new SlidingWindowRateLimiter(60, 60_000),
   repository = createPersistenceRepository({ env }),
   allowVerificationWebhook = false,
   allowTestBillingWebhook = false,
@@ -125,10 +131,15 @@ export function createPikHttpServer({
     s3Storage,
     onPersist: (store) => repository.saveMediaSnapshot?.(store),
   });
-  const realtime = createRealtimeService(createRealtimeStore());
+  const realtimeStore = createRealtimeStore(repository.loadRealtimeSnapshot?.() ?? undefined);
+  const realtime = createRealtimeService(realtimeStore, {
+    onPersist: (store) => repository.saveRealtimeSnapshot?.(store),
+  });
   const platformStore = createPlatformStore(repository.loadPlatformSnapshot?.() ?? undefined);
   const platform = createPlatformServices(platformStore, {
     allowTestBillingWebhook,
+    isBlockedBetween: safety.isBlockedBetween,
+    getNotificationMode: (uid) => featuresStore.settingsByUserId.get(uid)?.notificationMode ?? "INSTANT",
     onPersist: (store) => repository.savePlatformSnapshot?.(store),
   });
   const initialSupport = repository.loadSupportSnapshot();
@@ -158,15 +169,76 @@ export function createPikHttpServer({
   const initialProfile = repository.loadProfileSnapshot?.() ?? null;
   const profileStore = createProfileStore(initialProfile ?? undefined);
   const profile = createProfileService(profileStore, {
+    isBlockedBetween: safety.isBlockedBetween,
+    onBlockUser: (blockerId, targetId, nowMs) => safety.recordBlock(blockerId, targetId, nowMs),
+    onReportProfile: (report, nowMs) =>
+      safety.recordReport(
+        {
+          reporterUserId: report.reporterUserId,
+          targetUserId: report.targetUserId,
+          category: report.reason,
+          description: report.details,
+        },
+        nowMs,
+      ),
     onPersist: (store) => repository.saveProfileSnapshot?.(store),
   });
   const initialMatching = repository.loadMatchingSnapshot?.() ?? null;
   const matchingStore = createMatchingStore(initialMatching ?? undefined);
   const matching = createMatchingService(matchingStore, {
+    isBlockedBetween: safety.isBlockedBetween,
     onPersist: (store) => repository.saveMatchingSnapshot?.(store),
+  });
+  const connectionStore = createConnectionStore(repository.loadConnectionSnapshot?.() ?? undefined);
+  const connectionRanks = createConnectionRankService(connectionStore, {
+    onPersist: (store) => repository.saveConnectionSnapshot?.(store),
   });
   const dsarStore = createDsarStore(repository.loadDsarSnapshot?.() ?? undefined);
   const metrics = createMetricsRegistry();
+  const outboxEvents = [];
+  const outboxWorker = new TransactionalOutboxWorker({
+    fetchPendingEvents: async (batchSize = 50) =>
+      outboxEvents.filter((evt) => !evt.publishedAt).slice(0, batchSize),
+    publishEvent: async (evt) => {
+      realtime.handlePublishEvent(
+        {
+          body: {
+            eventId: evt.id,
+            channel: evt.channel ?? "system.outbox",
+            type: evt.eventType,
+            payload: evt.payload ?? {},
+          },
+        },
+        { correlationId: evt.id, user: { userId: "system-outbox" } },
+      );
+    },
+    markPublished: async (id) => {
+      const entry = outboxEvents.find((e) => e.id === id);
+      if (entry) entry.publishedAt = new Date().toISOString();
+    },
+    markFailed: async (id, reason) => {
+      const entry = outboxEvents.find((e) => e.id === id);
+      if (entry) {
+        entry.attempts = (entry.attempts ?? 0) + 1;
+        entry.lastError = reason;
+      }
+    },
+  });
+  function enqueueOutboxEvent({ eventType, channel = "system.outbox", payload = {} }) {
+    const evt = {
+      id: randomUUID(),
+      eventType,
+      channel,
+      payload,
+      createdAt: new Date().toISOString(),
+      publishedAt: null,
+      attempts: 0,
+      lastError: null,
+    };
+    outboxEvents.push(evt);
+    if (outboxEvents.length > 2000) outboxEvents.splice(0, outboxEvents.length - 2000);
+    return evt;
+  }
   const dsar = createDsarService(dsarStore, {
     authStore,
     profileStore,
@@ -175,6 +247,8 @@ export function createPikHttpServer({
     socialStore,
     financeStore,
     featuresStore,
+    matchingStore,
+    connectionStore,
     onPersistDsar: (store) => repository.saveDsarSnapshot?.(store),
     onPersistAll: async () => {
       const saves = [
@@ -185,6 +259,8 @@ export function createPikHttpServer({
         repository.saveSocialSnapshot?.(socialStore),
         repository.saveFinanceSnapshot?.(financeStore),
         repository.saveFeaturesSnapshot?.(featuresStore),
+        repository.saveMatchingSnapshot?.(matchingStore),
+        repository.saveConnectionSnapshot?.(connectionStore),
       ].filter(Boolean);
       await Promise.all(saves);
     },
@@ -222,6 +298,8 @@ export function createPikHttpServer({
     mergeStoreSnapshot(authStore, repository.loadAuthSnapshot?.());
     mergeStoreSnapshot(profileStore, repository.loadProfileSnapshot?.());
     mergeStoreSnapshot(matchingStore, repository.loadMatchingSnapshot?.());
+    mergeStoreSnapshot(connectionStore, repository.loadConnectionSnapshot?.());
+    mergeStoreSnapshot(realtimeStore, repository.loadRealtimeSnapshot?.());
     mergeStoreSnapshot(dsarStore, repository.loadDsarSnapshot?.());
   }
 
@@ -285,7 +363,32 @@ export function createPikHttpServer({
     ["POST /api/v1/matches/requests/cancel", guardWithActiveSession(matching.handleCancelRequest)],
     ["GET /api/v1/matches/requests", guardWithActiveSession(matching.handleListRequests)],
     ["GET /api/v1/matches", guardWithActiveSession(matching.handleListMatches)],
-    ["POST /api/v1/discovery", withZeroTrustGuard(handleDiscoveryQuery, { rateLimiter, jwtSecret })],
+    [
+      "POST /api/v1/discovery",
+      guardWithActiveSession((req, ctx) => {
+        const uid = ctx.user.userId;
+        const viewerAccount = authStore.usersById.get(uid);
+        const serverBlocked = new Set([
+          ...(Array.isArray(req.blockedUserIds) ? req.blockedUserIds : []),
+          ...(safetyStore.blocksByUserId.get(uid) ?? []),
+        ]);
+        for (const [blockerId, list] of safetyStore.blocksByUserId.entries()) {
+          if (list.includes(uid)) serverBlocked.add(blockerId);
+        }
+        const serverConsents = { ...(req.consents ?? {}) };
+        const recorded = authStore.consentsByUserId.get(uid) ?? [];
+        for (const c of recorded) {
+          if (c.consentType) serverConsents[c.consentType] = Boolean(c.granted);
+        }
+        const enrichedReq = {
+          ...req,
+          accountStatus: viewerAccount?.accountStatus ?? req.accountStatus,
+          blockedUserIds: [...serverBlocked],
+          consents: serverConsents,
+        };
+        return handleDiscoveryQuery(enrichedReq, ctx);
+      }),
+    ],
     ["POST /api/v1/chat/messages", guardWithActiveSession(chatRelay)],
     ["GET /api/v1/chat/conversations", guardWithActiveSession(chatRelay.handleListConversations)],
     ["GET /api/v1/chat/messages", guardWithActiveSession(chatRelay.handleGetMessages)],
@@ -371,6 +474,7 @@ export function createPikHttpServer({
     ["GET /api/v1/experiences/sessions", guardWithActiveSession(experiences.handleListExperienceSessions)],
     ["POST /api/v1/celebrations", guardWithActiveSession(experiences.handleCreateCelebration)],
     ["GET /api/v1/celebrations", guardWithActiveSession(experiences.handleListCelebrations)],
+    ["POST /api/v1/celebrations/overlap", guardWithActiveSession(experiences.handleComputeCelebrationOverlap)],
     ["POST /api/v1/gifts", guardWithActiveSession(experiences.handleRecordGift)],
     ["GET /api/v1/gifts", guardWithActiveSession(experiences.handleListGifts)],
     ["GET /api/v1/analytics/insights", guardWithActiveSession(features.handleGetRelationshipInsights)],
@@ -431,15 +535,27 @@ export function createPikHttpServer({
     ["POST /api/v1/admin/support/assign", guardWithActiveSession(adminOps.handleAssignSupportTicket)],
     ["GET /api/v1/admin/dashboard", guardWithActiveSession(adminOps.handleGetOperationalDashboard)],
     ["GET /api/v1/admin/audit-logs", guardWithActiveSession(adminOps.handleGetAuditLogs)],
+    [
+      "POST /api/v1/admin/outbox/drain",
+      guardWithActiveSession(async (req, { correlationId, user }) => {
+        const authz = adminOps.requireStaffPermission(user, "outbox:manage", correlationId);
+        if (authz.error) return authz.error;
+        const batchSize = Math.max(1, Math.min(200, Number(req.body?.batchSize ?? 50)));
+        const stats = await outboxWorker.runOnce(batchSize);
+        adminOps.appendChainedAudit(authz.staffId, "OUTBOX_DRAIN", "outbox", stats);
+        repository.saveAdminSnapshot?.(adminStore);
+        return okResponse(200, { ...stats, remainingPending: outboxEvents.filter((e) => !e.publishedAt).length }, correlationId);
+      }),
+    ],
     ["POST /api/v1/moderation/decisions", withZeroTrustGuard(handleModerationDecision, { rateLimiter, jwtSecret })],
-    ["POST /api/v1/connections/rank", withZeroTrustGuard(handleMutualRankTransition, { rateLimiter, jwtSecret })],
+    ["POST /api/v1/connections/rank", guardWithActiveSession(connectionRanks.handleRankTransition)],
     ["DELETE /api/v1/privacy/dsar/delete", guardWithActiveSession(dsar.handleDeleteAccountDsar)],
     ["GET /api/v1/privacy/dsar/access", guardWithActiveSession(dsar.handleAccessAllData)],
     ["GET /api/v1/privacy/dsar/requests", guardWithActiveSession(dsar.handleListDsarRequests)],
     ["POST /api/v1/privacy/dsar/correction", guardWithActiveSession(dsar.handleCorrectionRequest)],
     ["POST /api/v1/privacy/dsar/restrict", guardWithActiveSession(dsar.handleRestrictProcessing)],
     ["POST /api/v1/privacy/dsar/retry", withZeroTrustGuard(dsar.handleRetryDsarRequest, { rateLimiter, jwtSecret })],
-    ["POST /api/v1/promises", withZeroTrustGuard(handleCreatePromise, { rateLimiter, jwtSecret })],
+    ["POST /api/v1/promises", guardWithActiveSession(features.handleCreatePersistentPromise)],
     ["GET /api/v1/support/categories", withZeroTrustGuard(support.handleGetCategories, { rateLimiter, jwtSecret })],
     ["GET /api/v1/support/articles", withZeroTrustGuard(support.handleSearchArticles, { rateLimiter, jwtSecret })],
     ["POST /api/v1/support/tickets", withZeroTrustGuard(support.handleCreateTicket, { rateLimiter, jwtSecret })],
@@ -513,6 +629,13 @@ export function createPikHttpServer({
     }
 
     if (req.method === "GET" && url.pathname === "/api/v1/metrics") {
+      if (envConfig.isProduction) {
+        const authRes = withZeroTrustGuard((_r, ctx) => okResponse(200, metrics.snapshot(), ctx.correlationId), {
+          rateLimiter,
+          jwtSecret,
+        })({ method: "GET", path: url.pathname, headers: req.headers });
+        return sendJson(res, authRes, corsOrigin);
+      }
       return sendJson(res, okResponse(200, metrics.snapshot(), correlationId), corsOrigin);
     }
 
@@ -561,21 +684,60 @@ export function createPikHttpServer({
       const status = isConflict ? 409 : isSchema ? 400 : 503;
       const code = err?.code || (isConflict ? "VERSION_CONFLICT" : "PERSISTENCE_FAILED");
       metrics.recordRequest(performance.now() - t0, status);
+      const safeMessage = envConfig.isProduction
+        ? "A persistence error occurred. Please retry with the correlation ID."
+        : err?.message ?? "Persistence write failed.";
       return sendJson(
         res,
-        errorResponse(status, code, err?.message ?? "Persistence write failed.", correlationId),
+        errorResponse(status, code, safeMessage, correlationId),
         corsOrigin,
       );
     }
   });
   server.ready = () => hydrationPromise;
   server.adminOps = adminOps;
+  server.enqueueOutboxEvent = enqueueOutboxEvent;
+  server.drainOutbox = (batchSize = 50) => outboxWorker.runOnce(batchSize);
+  server.shutdown = async (timeoutMs = 10_000) => {
+    await new Promise((resolve) => {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        resolve();
+      };
+      const timer = setTimeout(() => {
+        server.closeAllConnections?.();
+        finish();
+      }, timeoutMs);
+      if (!server.listening) return finish();
+      server.close(finish);
+      server.closeIdleConnections?.();
+    });
+    await repository.flushPendingWrites?.();
+  };
   return server;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const port = Number(process.env.PORT ?? 8080);
   const server = createPikHttpServer();
+  let shuttingDown = false;
+  const onSignal = (signal) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`Received ${signal}; shutting down Pik API gracefully...`);
+    server.shutdown().then(
+      () => process.exit(0),
+      (err) => {
+        console.error("Graceful shutdown error:", err);
+        process.exit(1);
+      },
+    );
+  };
+  process.on("SIGTERM", () => onSignal("SIGTERM"));
+  process.on("SIGINT", () => onSignal("SIGINT"));
   server
     .ready()
     .then(() => {

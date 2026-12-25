@@ -28,9 +28,13 @@ class AchievementsViewModel @Inject constructor(
 
     fun loadAchievements() {
         viewModelScope.launch {
-            growthRepository.listSelfCareAndAchievements().onSuccess { bundle ->
-                _uiState.value = PikUiState.Success(AchievementsUiData(earnedBadges = bundle.achievements))
-            }
+            growthRepository.listSelfCareAndAchievements()
+                .onSuccess { bundle ->
+                    _uiState.value = PikUiState.Success(AchievementsUiData(earnedBadges = bundle.achievements))
+                }
+                .onFailure { err ->
+                    _uiState.value = PikUiState.Error(err.message ?: "Unable to load achievements. Please retry.")
+                }
         }
     }
 }

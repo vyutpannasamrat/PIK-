@@ -50,6 +50,9 @@ fun CommunitiesScreen(
         ) {
             item {
                 Text("Communities & Groups", style = MaterialTheme.typography.headlineSmall)
+                data.statusMessage?.let { msg ->
+                    Text(msg, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                }
             }
 
             item {

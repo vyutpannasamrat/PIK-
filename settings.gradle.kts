@@ -51,7 +51,7 @@ project(":core:testing").projectDir = file("core/core-testing")
 include(":domain")
 include(":data")
 
-// Isolated vertical feature modules (21)
+// Isolated vertical feature modules (22)
 include(":feature:authentication")
 include(":feature:onboarding")
 include(":feature:verification")

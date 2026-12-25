@@ -228,3 +228,48 @@ test("TURN deferral: empty TURN accepted in college_pilot, no fake credentials, 
   assert.ok(server);
   assert.equal(resolveEnvironmentConfig(pilotEnv).turnConfigured, false);
 });
+
+test("CHAT_ATTACHMENT accepts E2EE application/octet-stream (>=29B) while PROFILE_PHOTO rejects it", async () => {
+  const { fetchImpl } = createMockMinioFetch({ bucketInitiallyMissing: false });
+  const s3 = createS3StorageClient({
+    endpoint: "http://minio:9000",
+    bucket: "pik-media",
+    accessKeyId: "minio-test-key",
+    secretAccessKey: "minio-test-secret",
+    fetchImpl,
+  });
+  const media = createMediaService(createMediaStore(), { s3Storage: s3, signingSecret: "test-media-secret" });
+
+  const deniedProfile = await media.handleRequestUploadUrl(
+    { body: { purpose: "PROFILE_PHOTO", mimeType: "application/octet-stream", sizeBytes: 64 } },
+    { correlationId: "e2ee-1", user: { userId: "u1" } },
+  );
+  assert.equal(deniedProfile.status, 400);
+
+  const authz = await media.handleRequestUploadUrl(
+    { body: { purpose: "CHAT_ATTACHMENT", mimeType: "application/octet-stream", sizeBytes: 48 } },
+    { correlationId: "e2ee-2", user: { userId: "u1" } },
+  );
+  assert.equal(authz.status, 201);
+
+  const shortFail = await media.handleUploadBytes(
+    { body: { mediaId: authz.body.data.mediaId, contentBase64: Buffer.alloc(10).toString("base64") } },
+    { correlationId: "e2ee-3", user: { userId: "u1" } },
+  );
+  assert.equal(shortFail.status, 400);
+
+  const okBlob = await media.handleUploadBytes(
+    {
+      body: {
+        mediaId: authz.body.data.mediaId,
+        contentBase64: Buffer.alloc(48, 0xaa).toString("base64"),
+        uploadSignature: authz.body.data.uploadSignature,
+        expiresAtMs: authz.body.data.expiresAtMs,
+      },
+    },
+    { correlationId: "e2ee-4", user: { userId: "u1" } },
+  );
+  assert.equal(okBlob.status, 200);
+  assert.equal(okBlob.body.data.status, "READY");
+  assert.ok(okBlob.body.data.objectKey.endsWith(".enc"));
+});

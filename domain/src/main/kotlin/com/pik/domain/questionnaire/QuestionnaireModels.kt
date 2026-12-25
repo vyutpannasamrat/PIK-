@@ -9,6 +9,12 @@ data class QuestionItem(
     val answerType: QuestionAnswerType,
     val options: List<String> = emptyList(),
     val isPrivateOnly: Boolean = true,
+    // Optional MOD-0001 scoring features (defaulted for backwards compatibility)
+    val informationValue: Double = 0.5,
+    val relevance: Double = 0.5,
+    val uncertaintyGain: Double = 0.5,
+    val fatigueCost: Double = 0.1,
+    val sensitivityCost: Double = 0.1,
 )
 
 data class QuestionResponse(
