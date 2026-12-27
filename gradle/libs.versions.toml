@@ -20,7 +20,7 @@ camerax = "1.4.1"
 media3 = "1.5.1"
 
 # DI, Network & Media
-hilt = "2.53.1"
+hilt = "2.61"
 hiltNavigationCompose = "1.2.0"
 retrofit = "2.11.0"
 okhttp = "4.12.0"
